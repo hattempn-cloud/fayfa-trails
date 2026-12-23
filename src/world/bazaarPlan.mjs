@@ -9,8 +9,9 @@ export const A = 1619.3,
 export const RISER = 0.17,
   TREAD = 0.33
 // The access road is unchanged. The passages are a playable interpretation:
-// two rows along the spine, a smaller upper alley, a narrow landing by the
-// fig, and a return stair with a level landing down to the unfinished outlook.
+// the original lot generator is retained so revisions after the shops don't
+// change the entrance, the approach to the fig, or the random shop seeds.
+// Replace the speculative lower return after the lots have been assigned.
 const lane = (y,w,a,b,shops=true) => ({y,w,pts:[a,b],shops})
 const lanes = [
   lane(A,4.8,[44.2,85.4],[33,83.5]),
@@ -197,6 +198,43 @@ function shops() {
 // Keep the original seeded shop lots stable when refining the entrance.
 // +u points to the visitor's right, +v out towards the road.
 const lots = shops()
+
+// Local testimony places two seats and the old house after four risers.
+// The house stands clear of both routes. The widths and exact corners are
+// design estimates. Both ways around the house lead to the same view.
+export const lower=A-4*RISER
+export const taif={x:-21.8,z:79.7,w:6.8,d:6.3,yaw:PI/2,y:lower}
+export const taifSeats=[{x:-13.34,z:82.03,yaw:PI+.16},{x:-14.88,z:82.04,yaw:PI-.11}]
+export const fourSteps={lo:lower,hi:A,w:3.04,from:[-11.86,79.1],to:[-10.1,79.1]}
+stairs.splice(0,3,fourSteps)
+lanes[4].w=3.04
+const front=[-16.46,79.1],rear=[-27.18,79.57],north=[-27.18,74.5],south=[-27.18,85.02]
+const bend=[-33.85,85.35]
+lanes[5]=lane(lower,3.76,fourSteps.from,front,false)
+lanes[6]=lane(lower,3.18,front,[-16.46,74.5],false)
+lanes[7]=lane(lower,3.18,lanes[6].pts[1],north)
+lanes[17]=lane(lower,3.56,north,rear,false)
+lanes[14]=lane(lower,3.18,front,[-16.46,85.02],false)
+lanes[15]=lane(lower,3.18,lanes[14].pts[1],south)
+lanes[16]=lane(lower,3.56,south,rear,false)
+lanes[8]=lane(lower,3.24,rear,bend,false)
+lanes[9]=lane(lower,3.25,bend,[-41.35,85.35],false)
+export const houseRoutes=[[6,7,17],[14,15,16]]
+// Move the seven simulated lower stalls to the two flanks of the court.
+// The path beyond the rear corner is open all the way to the terrace.
+for(const [i,x,w,side] of [[17,-15.86,3.65,1],[18,-16.97,4.12,-1],
+  [19,-21.27,4.37,-1],[20,-25.47,3.95,-1],[21,-19.53,3.62,1],
+  [22,-23.25,3.74,1],[23,-27.02,3.73,1]]){
+  const b=lots[i], d=side>0?4.15:4.21
+  Object.assign(b,{x,w,d,y:lower,side,lane:side===1?15:7,
+    yaw:side===1?PI:0,z:(side===1?86.75:72.72)+side*d/2})
+}
+squares[1]={name:'lookout',x:-53,z:83.65,y:lower,
+  poly:[[-69.3,69.7],[-53.75,69.7],[-53.75,80.9],[-39.25,80.9],[-39.25,95.9],[-69.3,95.9]]}
+squares.push({name:'taifCourt',x:-20.4,z:79.69,y:lower,
+  poly:[[-29.14,72.66],[-14.39,72.66],[-11.86,76.86],[-11.86,81.6],
+    [-14.02,86.79],[-29.14,86.79]]})
+
 export const gateYaw=atan2(11.2,1.9)
 export const gatePoint=(u,v)=>[44.2+cos(gateYaw)*u+sin(gateYaw)*(v-1.5),
   85.4-sin(gateYaw)*u+cos(gateYaw)*(v-1.5)]
@@ -287,10 +325,14 @@ export function stairSteps(s) {
 }
 // Walking height of the paving, or -Infinity outside it.
 export function pavement(x, z) {
-  if (x < -67 || x > 47 || z < 58 || z > 106) return -Infinity
+  if (x < -70 || x > 47 || z < 58 || z > 106) return -Infinity
   let y = -Infinity
   for (const s of squares) if (inPoly(x, z, s.poly)) y = max(y, s.y)
-  for (const l of lanes) if (seg(x, z, ...l.pts) < l.w / 2 + 0.2) y = max(y, l.y)
+  for (const l of lanes) {
+    // The top of the short flight has a straight nosing, not a round end.
+    if(l===lanes[4] && x<fourSteps.to[0])continue
+    if(seg(x,z,...l.pts)<l.w/2+.2)y=max(y,l.y)
+  }
   for (const s of stairs) {
     const { t, o, L } = level(s, x, z)
     if (o > s.w / 2 + 0.06 || t < -0.02 || t > L + 0.02) continue
@@ -302,6 +344,7 @@ export function pavement(x, z) {
 }
 export function shapeGround(ground, W, H, CELL, HX, HZ) {
   const plots = [
+    {p:corners(taif,.32),y:lower},
     ...plan.shops.map((b) => ({ p: corners(b, 0.3), y: b.y })),
     ...squares.map((s) => ({ p: s.poly, y: s.y })),
     ...lanes.map((l) => ({ l, y: l.y })),

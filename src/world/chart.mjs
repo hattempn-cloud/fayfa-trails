@@ -3,7 +3,7 @@ import { toLocal, landmarks, trust, toGeo } from './geo.mjs'
 import { HX, HZ } from './ground.mjs'
 import { parks, parkFor } from './parks.mjs'
 import { path as walk, extent } from './trail.mjs'
-import { plan, gateSteps, tree, stairSteps, A, terrace, flight as access } from './bazaarPlan.mjs'
+import { plan, gateSteps, taif, taifSeats, fourSteps, tree, stairSteps, A, terrace, flight as access } from './bazaarPlan.mjs'
 import { Sheet, halo, roadNames, mark, furniture } from './cartography.mjs'
 // The interactive map and the corner map. Both are drawn from the game's own
 // terrain and road graph, so what is shown is what can be driven.
@@ -56,6 +56,8 @@ function marketPlan() {
       }
     }
   }
+  const oldHouse=new Path2D()
+  polygon(oldHouse,plan.corners(taif))
   const deck = new Path2D()
   polygon(deck,terrace)
   const upstairs={lo:A,hi:tree.y,w:access.w,from:[access.x,access.z],to:[access.x,access.z+access.run]}
@@ -89,7 +91,7 @@ function marketPlan() {
   }
   crown.moveTo(tree.x + 2.4, tree.z)
   crown.arc(tree.x, tree.z, 2.4, 0, TAU)
-  return { x, z, w, h, roofs, thresholds, paving, deck, works, flights, treads, sparse, hatch, lookout, crown }
+  return { x, z, w, h, roofs, oldHouse, thresholds, paving, deck, works, flights, treads, sparse, hatch, lookout, crown }
 }
 
 function drawMarket(g, p, k) {
@@ -122,6 +124,12 @@ function drawMarket(g, p, k) {
     ink(path, '#623622', edge)
   }
   if (k > 1.3) ink(p.thresholds, '#ffe1a2', .47)
+  wash(p.oldHouse,'#966c4b')
+  ink(p.oldHouse,'#543724',edge*1.4)
+  if(k>3.5){
+    g.fillStyle='#634430'
+    for(const chair of taifSeats)g.fillRect(chair.x-.38,chair.z-.24,.76,.48)
+  }
   wash(p.deck, '#b98456')
   ink(p.deck, '#50361c', edge)
   wash(p.flights, '#f5d68d')
@@ -550,9 +558,10 @@ export class Chart {
       label(map.lookout, ar ? 'مطل قيد التجهيز' : 'Unfinished lookout', true, '#753b1b')
     const shops = plan.shops.reduce((a, b) => b.z < a.z ? b : a)
     label(shops, ar ? 'الدكاكين' : 'Shops', false, '#733e2b')
-    const flight = plan.stairs.reduce((a, b) => b.from[0] < a.from[0] ? b : a)
+    label(taif, ar ? 'بيت الطايف' : 'Taif House',true,'#66432c')
+    const flight = fourSteps
     const x = (flight.from[0] + flight.to[0]) / 2, z = (flight.from[1] + flight.to[1]) / 2
-    label({ x, z }, ar ? 'الدرج' : 'Steps', false, '#534129', 5 * k)
+    label({ x, z }, ar ? '٤ درجات' : '4 steps', false, '#534129', 5 * k)
     g.restore()
   }
   draw() {

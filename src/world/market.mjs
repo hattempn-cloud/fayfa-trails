@@ -27,7 +27,9 @@ import { gateStair } from './gateStair.mjs'
 import { entryPassage, paintCentralShop } from './entryPassage.mjs'
 import { basaltGate, paintPlaque, SIGN_HEIGHT as ROWS } from './basaltGate.mjs'
 import { courtyard } from './courtyard.mjs'
-import { plan, stairSteps, tree, TREAD, A, B, C_, inPoly } from './bazaarPlan.mjs'
+import {taifHouse} from './taifHouse.mjs'
+import {landing} from './landing.mjs'
+import { plan, stairSteps, tree, fourSteps, A, inPoly } from './bazaarPlan.mjs'
 const stone = [0xa3978a, 0x948a7f, 0xb0a28f, 0x9d8f7c, 0x8a827a].map((c) => C(c)),
   // Lime-washed ochre for a few upper storeys.
   ochre = [0xd9c9a8, 0xcdb48a, 0xc9a56f].map((c) => C(c)),
@@ -40,14 +42,14 @@ const stone = [0xa3978a, 0x948a7f, 0xb0a28f, 0x9d8f7c, 0x8a827a].map((c) => C(c)
   iron = C(0x191a1c),
   warm = C(1, 0.55, 0.2)
 const wares = [
-  { ar: 'Ù‚Ù‡ÙˆØ© ÙˆÙ‡ÙŠÙ„', en: 'COFFEE & CARDAMOM', kind: 'pots' },
-  { ar: 'Ø³Ù„Ø§Ù„ ÙˆÙØ®Ø§Ø±', en: 'BASKETS & POTTERY', kind: 'baskets' },
-  { ar: 'Ø¹Ø³Ù„ ÙˆØ³Ù…Ù†', en: 'HONEY & GHEE', kind: 'jars' },
-  { ar: 'Ø±ÙŠØ­Ø§Ù† ÙˆÙƒØ§Ø°ÙŠ', en: 'BASIL & PANDANUS', kind: 'herbs' },
-  { ar: 'Ø­Ø¨ÙˆØ¨ ÙˆØ¨Ù‡Ø§Ø±Ø§Øª', en: 'GRAIN & SPICES', kind: 'sacks' },
-  { ar: 'Ù†Ø³ÙŠØ¬ ÙˆØªØ±Ø§Ø«', en: 'WEAVING', kind: 'cloth' },
-  { ar: 'ØªØ§Ù„Ù‚Ø©', en: 'TALQAH', kind: 'pots' },
-  { ar: 'Ø­Ø±Ù ÙŠØ¯ÙˆÙŠØ©', en: 'HANDICRAFT', kind: 'baskets' },
+  { ar: 'قهوة وهيل', en: 'COFFEE & CARDAMOM', kind: 'pots' },
+  { ar: 'سلال وفخار', en: 'BASKETS & POTTERY', kind: 'baskets' },
+  { ar: 'عسل وسمن', en: 'HONEY & GHEE', kind: 'jars' },
+  { ar: 'ريحان وكاذي', en: 'BASIL & PANDANUS', kind: 'herbs' },
+  { ar: 'حبوب وبهارات', en: 'GRAIN & SPICES', kind: 'sacks' },
+  { ar: 'نسيج وتراث', en: 'WEAVING', kind: 'cloth' },
+  { ar: 'تالقة', en: 'TALQAH', kind: 'pots' },
+  { ar: 'حرف يدوية', en: 'HANDICRAFT', kind: 'baskets' },
 ]
 // Generic signs written for this project. They name goods, not real shops.
 function signSheet() {
@@ -154,8 +156,13 @@ export class Market {
       }
     }
     for (const s of plan.squares) {
-      if (s.name === 'lookout') fan(s.poly, s.y, K.plaster, C(0x99948b))
-      else fan(s.poly, s.y, K.flags, paving)
+      if (s.name === 'lookout') {
+        // Triangulate the concave inside corner. The rectangular cut-out
+        // must stay empty in both the collision map and the visible slab.
+        const face=T.ShapeUtils.triangulateShape(s.poly.map(([x,z])=>new T.Vector2(x,z)),[])
+        const ids=s.poly.map(([x,z])=>k.v(x,s.y,z,0,1,0,C(0x99948b),x,z,K.plaster))
+        for(const [a,b,c] of face)k.i.push(ids[a],ids[c],ids[b])
+      } else fan(s.poly,s.y,K.flags,paving)
       skirt(s.poly, s.y, 6)
     }
     for (const l of plan.lanes) {
@@ -206,9 +213,27 @@ export class Market {
           rise + 0.4,
           run + 0.03,
           stone[(i * 7) % 5].clone().multiplyScalar(1.08),
-          i % 3 ? K.rubble : K.plaster,
+          s===fourSteps ? K.rubble : i % 3 ? K.rubble : K.plaster,
           { skip: 'b' }
         )
+      }
+      if(s===fourSteps) {
+        for(let i=0;i<n;i++){
+          const z=(i+.5)*run, y=rise*(i+1)
+          k.box(0,y-.029,z-.008,s.w+.112,.042,run+.007,0xa39d92,K.plaster)
+          k.box(0,y-.044,i*run-.023,s.w+.11,.038,.016,0x655953,K.rubble)
+          for(let j=1;j<5;j++)k.box((j-2.5)*.61+(i%2)*.15,y+.012,z,.009,.002,run-.014,0x605c59,K.goods)
+        }
+        for(const side of [-1,1]){
+          const x=side*(s.w*.5+.19)
+          for(let i=0;i<n;i++){
+            const z=(i+.5)*run,h=(i+1)*rise+.235
+            k.box(x,-1.7,z,.342,h+1.7,run,.5<side?0x7c756b:0x73695e,K.rubble)
+            k.box(x,h,z,.396,.064,run-.005,0xb6a998,K.plaster)
+          }
+          this.solids.wall(s.from[0],s.from[1]-x,s.to[0],s.to[1]-x,.18,s.lo-1,s.hi+.32)
+        }
+        continue
       }
       // Stone cheeks and a wooden handrail.
       for (const e of [-1, 1]) {
@@ -742,6 +767,7 @@ export class Market {
     })
     // Close the gaps between the shops with low garden walls.
     const clear = (x, z, skip) => {
+      if(x<=-11.8 && z>=70 && z<=92)return false
       if (x>6 && x<46 && z>76.6 && z<91) return false
       if (thresholds.some((a) => onFloor(a, x, z, 0.28, 0.62))) return false
       if (skip && plan.squares.some((q) => inPoly(x, z, q.poly))) return false
@@ -811,6 +837,7 @@ export class Market {
       }
     }
     for (const s of plan.squares) {
+      if(s.name!=='square')continue
       const pts = []
       for (let i = 0; i <= s.poly.length * 4; i++) {
         const a = s.poly[floor(i / 4) % s.poly.length],
@@ -822,7 +849,7 @@ export class Market {
         last = null
       const flush = () => {
         if (from && hypot(last[0] - from[0], last[1] - from[1]) > 0.35)
-          s.name === 'lookout' ? this.fence(from, last, s.y) : this.slats(from, last, s.y)
+          this.slats(from, last, s.y)
         from = null
       }
       pts.forEach((p, i) => {
@@ -995,6 +1022,8 @@ export class Market {
   }
   square() {
     courtyard(this,signUv)
+    taifHouse(this)
+    landing(this)
     const k=this.k, cream=C(0xe9dac0), steel=C(0x404344)
     const b=plan.shops.find(b=>b.lane===4)
     if (b) {

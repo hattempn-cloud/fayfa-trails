@@ -21,6 +21,7 @@ export const K = {
   basalt: 14,
   brassSign: 15,
   enamel: 16,
+  aged: 17,
 }
 const vertexHead = 'attribute vec3 aFinish;attribute vec3 color;varying vec3 vFinish;varying vec3 vPaint;\n'
 const head = `
@@ -127,12 +128,35 @@ const color = `
   float gild=smoothstep(.15,.68,tone.r);
   shine=.06+.36*gild;
   emit=tone*gild*(.043+uNight*.6);
- }else{
+ }else if(kind<16.5){
   // Painted sheet metal, sun-faded and chipped here and there.
   vec4 wear=texture2D(uNoise,st*vec2(.83,.31)+.13);
   tone*=(.84+.26*a0.a)*(.92+.14*wear.g);
   tone=mix(tone,vec3(.085,.05,.032),.5*smoothstep(.7,.8,wear.r));
   shine=.17;
+ }else{
+  frameUV=st*.3125;
+  // Lime and earthen render wearing off the older courses beneath it.
+  vec2 uv=st*vec2(.243,.36);
+  vec4 n1=texture2D(uNoise,uv*.45),n2=texture2D(uNoise,uv*2.36);
+  vec3 slate=texture2D(uSouqWall,st*.3125).rgb;
+  vec3 stoneNormal=texture2D(uSouqWallN,st*.3125).xyz*2.-1.;
+  vec3 chalk=texture2D(uStucco,uv*1.63).rgb/vec3(.2747,.2261,.156);
+  float n=.67*n1.a+.22*n2.g+.11*texture2D(uNoise,uv*13.).a;
+  float h=vW.y-1618.62;
+  float boundary=.425+.11*exp(-.78*max(h,0.))+.053*sin(h*1.37);
+  float exposed=1.-smoothstep(boundary-.018,boundary+.016,n);
+  vec3 render=tone*mix(vec3(1.),chalk,.62)*(.59+.78*n1.r+.17*n2.a);
+  vec3 base=vec3(.54,.66,.786)*slate*mix(.64,1.41,n2.a);
+  tone=mix(render,base,exposed);
+  dent=.995-.39*(1.-smoothstep(.002,.024,abs(n-boundary)));
+  bumps=mix((n2.ar-.5)*.27,stoneNormal.xy*1.16,exposed);
+  tone*=.56+.44*smoothstep(-.02,1.25,h);
+ }
+ if(kind==3. && vW.x < -10. && vW.x > -32.){
+   float d=length(max(abs(vW.xz-vec2(-21.8,79.7))-vec2(3.15,3.4),0.));
+   float f=min(length(vW.xz-vec2(-13.34,82.03)),length(vW.xz-vec2(-14.88,82.04)));
+   tone*=1.-.47*exp(-2.74*d)-.39*exp(-2.88*f*f);
  }
  // Ambient visibility around the two basalt plinths, in the shop recess
  // and under the upper house. This survives the mobile no-SSAO preset.
