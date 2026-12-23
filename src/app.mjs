@@ -135,6 +135,8 @@ async function explore(save, atGate = false) {
     await paint()
     // Compile before the curtain rises.
     size()
+    play.warm(box.w, box.h)
+    await paint()
     play.draw(box.w, box.h)
     await paint()
     play.draw(box.w, box.h)

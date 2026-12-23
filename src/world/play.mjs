@@ -728,6 +728,16 @@ export class Play {
     t.position.set(0.1, -0.86, 2.3).applyQuaternion(c.quaternion).add(c.position)
     return t
   }
+  // A visitor on foot first sees the car some steps later. Its paint, glass
+  // and reflections are prepared here, behind the loading screen, because
+  // building them during a step would freeze the picture for a second.
+  warm(w, h) {
+    if (this.mode !== 'walk') return
+    const p = this.vehicle.p
+    this.world.look([p.x + 5, p.y + 2.3, p.z + 5], [p.x, p.y + 0.6, p.z])
+    this.draw(w, h)
+    this.camera(0.02, true)
+  }
   draw(w, h) {
     const world = this.world,
       [pw, ph] = world.pixels(w, h)
