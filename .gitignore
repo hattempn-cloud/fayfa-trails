@@ -1,0 +1,36 @@
+# Dependencies and generated files
+node_modules/
+/Fayfa Rush.html
+/debug.html
+/Fayfa Trails.html
+/site/
+/site-debug/
+/dist/
+/coverage/
+*.log
+*.zip
+*.tar
+*.mp4
+*.webm
+
+# Local settings, credentials and private notes
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+*.pfx
+.ssh/
+.codex/
+.claude/
+.cursor/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+/prompts/
+/chats/
+/private/
+/recordings/
+/outputs/
+/work/

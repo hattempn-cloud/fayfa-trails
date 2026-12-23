@@ -1,0 +1,75 @@
+import { skies } from '../light.mjs'
+import { rad, sin, cos } from '../core.mjs'
+// Sun positions are true bearings for Fayfa. Shared sky photographs from the
+// race are re-aimed so their light comes from the right side of the valley.
+const from = (bearing, elevation) => [
+  sin(bearing * rad) * cos(elevation * rad),
+  sin(elevation * rad),
+  -cos(bearing * rad) * cos(elevation * rad),
+]
+const [gold, fresh, rain, blue, night] = skies
+export const weathers = [
+  {
+    ...fresh,
+    frame: [0.613, 0.41, 0.57, 0.09],
+    id: 'day',
+    ar: 'نهار',
+    en: 'Day',
+    sun: from(115, 37),
+    horizon: 0xbad5ed,
+    light: 0xffe5c3,
+    amb: 0xbcdcff,
+    haze: 0x82aac7,
+    power: 4.8,
+    hemi: 1.78,
+    exposure: 1.0,
+    air: [0.000146, 0.00044, 805, 105],
+  },
+  {
+    ...fresh,
+    frame: [0.613, 0.33, 0.7, 0.1],
+    id: 'clouds',
+    ar: 'بحر السحاب',
+    en: 'Sea of cloud',
+    sun: from(104, 24),
+    light: 0xffdcab,
+    haze: 0x9ab6c8,
+    power: 4.1,
+    hemi: 1.75,
+    exposure: 1.02,
+    air: [0.000105, 0.0053, 1040, 80],
+  },
+  {
+    ...gold,
+    id: 'sunset',
+    ar: 'غروب',
+    en: 'Sunset',
+    sun: from(277, 12),
+    power: 4.9,
+    hemi: 1.52,
+    dusk: 0.14,
+    exposure: 1.02,
+    air: [0.000153, 0.0014, 848, 110],
+  },
+  {
+    ...night,
+    id: 'night',
+    ar: 'ليل',
+    en: 'Night',
+    sun: from(205, 38),
+    power: 0.62,
+    hemi: 0.62,
+    exposure: 1.25,
+    air: [0.00006, 0.0006, 800, 80],
+  },
+  {
+    ...rain,
+    id: 'rain',
+    shower: 0.92,
+    ar: 'مطر',
+    en: 'Rain',
+    sun: from(150, 44),
+    exposure: 0.95,
+    air: [0.00035, 0.0021, 1170, 180],
+  },
+]

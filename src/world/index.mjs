@@ -1,0 +1,13 @@
+// Everything the shell needs once the world pack has arrived.
+export { Explorer } from './explorer.mjs'
+export { Play, places, START } from './play.mjs'
+export { Controls } from './controls.mjs'
+export { Chart } from './chart.mjs'
+export { Soundscape, loudness } from './soundscape.mjs'
+export { loadSound } from '../sound.mjs'
+export { levels, order } from './quality.mjs'
+export { weathers } from './weather.mjs'
+export { paints } from '../auto.mjs'
+export { models } from '../bodywork.mjs'
+export { trust } from './geo.mjs'
+export { uniforms as U } from '../light.mjs'

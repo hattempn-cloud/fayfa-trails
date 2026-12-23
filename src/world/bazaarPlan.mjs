@@ -1,0 +1,306 @@
+import { hypot, min, max, abs, cos, sin, atan2, PI, rng, clamp, floor } from '../core.mjs'
+// Plan of the Al Nafiah market section. The pin, the ridge and the road are
+// measured; lane geometry, levels and shops are a modular interpretation of
+// dated visitor photographs, not a survey of the real premises.
+export const A = 1619.3,
+  B = 1617.09,
+  C_ = 1613.86,
+  D = 1617.6
+export const RISER = 0.17,
+  TREAD = 0.33
+// The access road is unchanged. The passages are a playable interpretation:
+// two rows along the spine, a smaller upper alley, a narrow landing by the
+// fig, and a return stair with a level landing down to the unfinished outlook.
+const lane = (y,w,a,b,shops=true) => ({y,w,pts:[a,b],shops})
+const lanes = [
+  lane(A,4.8,[44.2,85.4],[33,83.5]),
+  lane(A,3.3,[33,83.5],[21.3,79.9]),
+  lane(A,2.95,[21.3,79.9],[10.8,80.65]),
+  lane(A,2.85,[10.8,80.65],[4.1,79.4]),
+  lane(A,2.8,[-5.7,79.15],[-10.1,79.1]),
+  lane(B,2.75,[-14.4,78.2],[-20.6,78.9]),
+  lane(B,2.6,[-20.6,78.9],[-24.4,73.2]),
+  lane(B,2.85,[-24.4,73.2],[-30.6,73.7]),
+  lane(C_,2.36,[-29.03,78.25],[-35.1,84.6]),
+  lane(C_,2.8,[-35.1,84.6],[-42.3,85.35],false),
+  lane(D,2.8,[.6,71.9],[9.8,66.4]),
+  lane(D,2.7,[9.8,66.4],[19.6,66.1]),
+  lane(D,2.85,[19.6,66.1],[26.7,69.7]),
+  lane(A,2.6,[29.3,72.3],[32.9,83.4]),
+  lane(1615.39,2.45,[-35.08,73.7],[-35.08,77.25],false),
+  lane(1615.39,2.22,[-33.83,73.7],[-35.08,73.7],false),
+  lane(1615.39,2.22,[-35.08,77.25],[-33.5,77.25],false),
+  lane(C_,2.24,[-30.45,77.25],[-29.03,78.25],false),
+]
+// From the lower end to the upper end.
+const stairs = [
+  { lo:B, hi:A, w:2.6, from:[-14.4,78.2], to:[-10.1,79.1] },
+  { lo:1615.39, hi:B, w:2.08, from:[-33.83,73.7], to:[-30.6,73.7] },
+  { lo:C_, hi:1615.39, w:2.08, from:[-30.45,77.25], to:[-33.5,77.25] },
+  { lo:D, hi:A, w:2.5, from:[.6,71.9], to:[.25,75.3] },
+  { lo:D, hi:A, w:2.45, from:[26.7,69.7], to:[29.3,72.3] },
+]
+const squares = [
+  {
+    y:A, name:'square', x:-1, z:80.4, r:5.97,
+    poly:[[-7.05,78.1],[-2.6,75.55],[1.9,75.25],[5.4,78.6],[5.25,82.65],[3.95,86.5],[-4.7,86.6],[-7.4,82.65]],
+  },
+  {
+    y:C_, name:'lookout', x:-53, z:83.65, r:11.6,
+    poly:[
+      [-66,81.45],[-64.1,76.92],[-59.4,73.85],[-53.45,72.85],
+      [-47.55,74.05],[-44.95,76.42],[-42.65,79.3],[-40.1,82.7],
+      [-40.55,90.5],[-44.65,92.7],[-50.45,93.3],[-56,92.85],
+      [-61.85,91.55],[-65.2,88.55],
+    ],
+  },
+]
+// A three-storey building stands on the bend beside the market, on the side
+// of the slope (local knowledge from the project owner, not in the map data).
+export const corner = {
+  x: 31.8,
+  z: 99.3,
+  yaw: PI / 2,
+  w: 11,
+  d: 10.6,
+  floors: 3,
+  side: 1,
+  tone: 0xe6d8bd,
+}
+// y is the cafe roof. The roots grow from rock at the passage level.
+export const tree = { x: -1.48, z: 83.65, y: A+3.85, base:{x:-1.85,z:83.72,y:A} }
+export const terrace = [
+  [-6.35,83.04],[-5.93,82.03],[-5.12,81.36],[-3.8,80.96],
+  [3.1,80.96],[3.1,86.6],[-5.7,86.6],[-6.35,85.33],
+]
+export const flight = {x:4, w:1.8, z:80.22, n:22, run:5.58}
+
+const seg = (x, z, [ax, az], [bx, bz]) => {
+  const dx = bx - ax,
+    dz = bz - az,
+    t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))
+  return hypot(x - ax - dx * t, z - az - dz * t)
+}
+export const inPoly = (x, z, p) => {
+  let c = false
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+    if (
+      p[i][1] > z !== p[j][1] > z &&
+      x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]
+    )
+      c = !c
+  return c
+}
+const corners = (b, grow = 0) => {
+  const c = cos(b.yaw),
+    s = sin(b.yaw)
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([u, v]) => {
+    const a = u * (b.w / 2 + grow),
+      d = v * (b.d / 2 + grow)
+    return [b.x + c * a + s * d, b.z - s * a + c * d]
+  })
+}
+const apart = (p, q) => {
+  for (const poly of [p, q])
+    for (let i = 0; i < 4; i++) {
+      const a = poly[i],
+        b = poly[(i + 1) % 4],
+        nx = -(b[1] - a[1]),
+        nz = b[0] - a[0]
+      const range = (r) => {
+        const d = r.map((v) => v[0] * nx + v[1] * nz)
+        return [min(...d), max(...d)]
+      }
+      const [a0, a1] = range(p),
+        [b0, b1] = range(q)
+      if (a1 <= b0 || b1 <= a0) return true
+    }
+  return false
+}
+// Fronts face the lane: local +z of a building points at the paving.
+function shops() {
+  const out = [],
+    r = rng(5417)
+  for (let i = 0; i < 4; i++) r()
+  const blocked = (b) => {
+    const pts = corners(b, 0.02)
+    for (let i = 0; i < 4; i++)
+      for (let k = 0; k <= 8; k++) {
+        const a = pts[i],
+          c = pts[(i + 1) % 4],
+          x = a[0] + ((c[0] - a[0]) * k) / 8,
+          z = a[1] + ((c[1] - a[1]) * k) / 8
+        for (const l of lanes) if (seg(x, z, ...l.pts) < l.w / 2 + 0.04) return true
+        for (const s of stairs) if (seg(x, z, s.from, s.to) < s.w / 2 + 0.05) return true
+        for (const s of squares)
+          if (inPoly(x,z,s.poly) || s.poly.some((p,i)=>seg(x,z,p,s.poly[(i+1)%s.poly.length])<.09)) return true
+        if (abs(x - corner.x) < corner.d / 2 + 0.4 && abs(z - corner.z) < corner.w / 2 + 0.4) return true
+      }
+    const q = corners(b, -0.03)
+    return out.some((o) => !apart(q, corners(o, -0.03)))
+  }
+  for (const [li, l] of lanes.entries())
+    if (l.shops) for (const side of [-1, 1]) {
+      const [a, b] = l.pts,
+        L = hypot(b[0] - a[0], b[1] - a[1]),
+        dx = (b[0] - a[0]) / L,
+        dz = (b[1] - a[1]) / L,
+        nx = -dz * side,
+        nz = dx * side
+      let t = li === 0 ? 2.6 : 0.1
+      while (t < L - 2.6) {
+        let placed = false
+        for (const w of [3.24 + r() * 1.08, 3.15, 2.98]) {
+          for (const d of [4.6 + r() * 0.7, 3.7]) {
+            if (t + w > L + 1.2) continue
+            const off = l.w / 2 + 0.1 + r() * 0.22 + d / 2,
+              m = t + w / 2
+            const home = {
+              x: a[0] + dx * m + nx * off,
+              z: a[1] + dz * m + nz * off,
+              yaw: atan2(-nx, -nz),
+              w,
+              d,
+              y: l.y,
+              lane: li,
+              side,
+              seed: r(),
+            }
+            if (blocked(home)) continue
+            out.push(home)
+            t += w + (r() < 0.25 ? 0.35 : 0.02)
+            placed = true
+            break
+          }
+          if (placed) break
+        }
+        if (!placed) t += 0.5
+      }
+    }
+  // Instead of a ring of kiosks, a short masonry row backs the tree
+  // terrace and a pair of corner shops fronts the two stair landings.
+  for (const [x,z,yaw,w,d] of [
+    [-3.51,89.1,PI,4.08,4.76],[.6,89.1,PI,4.08,4.76],
+    [4.3,88.66,PI+.22,3.08,3.6],[-5.19,73.16,-.36,3.75,4.4],
+    [-9.48,83.22,PI/2,3.35,3.7],[4.44,74.44,-.75,3.05,3.5]
+  ]) {
+    const b={x,z,yaw,w,d,y:A,lane:20,side:1,seed:r()}
+    if(!blocked(b))out.push(b)
+  }
+  return out
+}
+// Keep the original seeded shop lots stable when refining the entrance.
+// +u points to the visitor's right, +v out towards the road.
+const lots = shops()
+export const gateYaw=atan2(11.2,1.9)
+export const gatePoint=(u,v)=>[44.2+cos(gateYaw)*u+sin(gateYaw)*(v-1.5),
+  85.4-sin(gateYaw)*u+cos(gateYaw)*(v-1.5)]
+const [gx,gz]=gatePoint(0,-9.08)
+lots.push({x:gx,z:gz,w:3.53,d:2.74,y:A,yaw:gateYaw,lane:0,entry:true,side:0,seed:.83})
+// Recess the two returns. All four of the original shops still open into
+// the court, with enough room at the corners to turn into either alley.
+for(const lot of lots) if(lot.lane===0 && !lot.entry){
+  const t=lot.side>0?7.08:7.41
+  const [x,z]=gatePoint(lot.side*4,-t)
+  if(hypot(lot.x-x,lot.z-z)>2)continue
+  const back=lot.d/2+abs((lot.x-gx)*cos(gateYaw)-(lot.z-gz)*sin(gateYaw))
+  const inside=lot.side>0?4.06:3.95
+  lot.d=back-inside
+  ;[lot.x,lot.z]=gatePoint(lot.side*(inside+lot.d/2),-t)
+}
+lanes[0].pts[1]=gatePoint(0,-5.6)
+lanes[1].pts[0]=gatePoint(.275,-11.95)
+lanes[13].pts[1]=gatePoint(3.16,-11.56)
+const branch=(points,width)=>{
+  const route=[lanes[0].pts[1],...points.map(p=>gatePoint(...p))]
+  for(let i=1;i<route.length;i++){
+    const l=lane(A,width[i-1],route[i-1],route[i],false)
+    l.fork=true
+    lanes.push(l)
+  }
+  return route
+}
+export const leftFork=branch([[-2.76,-6.79],[-2.74,-10.05],[-2.29,-11.04],
+  [-.96,-11.39],[.275,-11.95]],[2.55,2.14,1.88,1.42,1.98])
+export const rightFork=branch([[2.78,-6.79],[2.88,-9.69],[3.16,-11.56]],[2.55,2.32,2.37])
+export const plan = { lanes, stairs, squares, shops: lots, corners }
+// Cream and pale blue houses that overlook the lanes in the photographs.
+export const neighbours = [
+  corner,
+  { x: 71, z: 64, yaw: 0.2, w: 14, d: 11, floors: 4, tone: 0xf1e7cf },
+  { x: 73, z: 103, yaw: -0.35, w: 13, d: 10, floors: 3, tone: 0xc9dce4 },
+  { x: 24, z: 50, yaw: 0.1, w: 13, d: 10, floors: 4, tone: 0xf4efe2 },
+  { x: -20, z: 56, yaw: -0.15, w: 12, d: 9.5, floors: 3, tone: 0xe9d5ae },
+  { x: 2, z: 104, yaw: 0.06, w: 13, d: 10, floors: 4, tone: 0xd3e2e6 },
+  { x: -28, z: 102, yaw: 0.2, w: 11, d: 9, floors: 3, tone: 0xf3ead8 },
+]
+const level = (s, x, z) => {
+  const dx = s.to[0] - s.from[0],
+    dz = s.to[1] - s.from[1],
+    L = hypot(dx, dz),
+    t = ((x - s.from[0]) * dx + (z - s.from[1]) * dz) / L,
+    o = abs((x - s.from[0]) * -dz + (z - s.from[1]) * dx) / L
+  return { t, o, L }
+}
+export function stairSteps(s) {
+  const n = Math.round((s.hi - s.lo) / RISER)
+  return { n, rise: (s.hi - s.lo) / n }
+}
+// Walking height of the paving, or -Infinity outside it.
+export function pavement(x, z) {
+  if (x < -67 || x > 47 || z < 58 || z > 106) return -Infinity
+  let y = -Infinity
+  for (const s of squares) if (inPoly(x, z, s.poly)) y = max(y, s.y)
+  for (const l of lanes) if (seg(x, z, ...l.pts) < l.w / 2 + 0.2) y = max(y, l.y)
+  for (const s of stairs) {
+    const { t, o, L } = level(s, x, z)
+    if (o > s.w / 2 + 0.06 || t < -0.02 || t > L + 0.02) continue
+    const { n, rise } = stairSteps(s)
+    // Stair flights cut through the paving of the upper level.
+    y = s.lo + rise * clamp(floor((t / L) * n) + 1, 1, n)
+  }
+  return y
+}
+export function shapeGround(ground, W, H, CELL, HX, HZ) {
+  const plots = [
+    ...plan.shops.map((b) => ({ p: corners(b, 0.3), y: b.y })),
+    ...squares.map((s) => ({ p: s.poly, y: s.y })),
+    ...lanes.map((l) => ({ l, y: l.y })),
+    ...stairs.map((s) => ({ s, y: s.lo })),
+  ]
+  const edge = (x, z, p) => {
+    let d = 1e9
+    for (let i = 0; i < p.length; i++) d = min(d, seg(x, z, p[i], p[(i + 1) % p.length]))
+    return inPoly(x, z, p) ? -d : d
+  }
+  for (let j = floor((40 + HZ) / CELL); j <= (124 + HZ) / CELL; j++)
+    for (let i = floor((-74 + HX) / CELL); i <= (60 + HX) / CELL; i++) {
+      const x = i * CELL - HX,
+        z = j * CELL - HZ,
+        k = j * W + i
+      if (ground.gap[k] < 1.2) continue
+      let low = 1e9,
+        lo = -1e9,
+        hi = 1e9
+      for (const q of plots) {
+        const d = q.p
+          ? edge(x, z, q.p)
+          : q.l
+            ? seg(x, z, ...q.l.pts) - q.l.w / 2
+            : seg(x, z, q.s.from, q.s.to) - q.s.w / 2
+        // Stay below every floor within reach of this cell.
+        if (d < 1.6) low = min(low, q.y - 0.3)
+        lo = max(lo, q.y - 0.5 - max(0, d - 0.6) * 1.9)
+        hi = min(hi, q.y - 0.3 + max(0, d - 1.4) * 2.2)
+      }
+      const h = ground.h
+      if (low < 1e9) h[k] = low
+      else h[k] = clamp(h[k], min(lo, hi), hi)
+      if (low < 1e9 || hi - (lo + 0.2) < 9) ground.yard[k] = 255
+    }
+}
