@@ -209,13 +209,43 @@ for(const lot of lots) if(lot.lane===0 && !lot.entry){
   const [x,z]=gatePoint(lot.side*4,-t)
   if(hypot(lot.x-x,lot.z-z)>2)continue
   const back=lot.d/2+abs((lot.x-gx)*cos(gateYaw)-(lot.z-gz)*sin(gateYaw))
-  const inside=lot.side>0?4.8:4.59
+  const inside=lot.side>0?4.85:4.59
   lot.d=back-inside
   ;[lot.x,lot.z]=gatePoint(lot.side*(inside+lot.d/2),-t)
 }
-lanes[0].pts[1]=gatePoint(0,-5.6)
-lanes[1].pts[0]=gatePoint(.275,-11.95)
-lanes[13].pts[1]=gatePoint(3.29,-11.65)
+// Split inside the court and keep the broad path aligned with the shop fronts.
+lanes[0].pts[1]=gatePoint(0,-2.12)
+lanes[1].pts[0]=gatePoint(3.11,-11.90)
+// The walk at 00:04–00:24 follows one long, nearly level row. The
+// connector to the lower stair is recessed behind a covered opening.
+lanes[13].pts[1]=gatePoint(2.69,-14.70)
+lanes[13].w=2.02
+lanes[1].w=4.05
+lanes[2].w=4.52
+lanes[3].w=4.43
+lanes[2].pts[1]=lanes[3].pts[0]=gatePoint(.04,-32.22)
+const moveFront=(b,u,v,yaw,w,d)=>{
+  const [x,z]=gatePoint(u,v)
+  Object.assign(b,{x:x-sin(yaw)*d/2,z:z-cos(yaw)*d/2,yaw,w,d})
+}
+// Only the simulated internal lots move. Keep their four openings parallel
+// to the new through lane instead of facing the passage behind the shop.
+const entryRows=lots.filter(b=>b.lane===1)
+const spine=gateYaw+atan2(1.52,10.1)
+moveFront(lots.find(b=>b.lane===0&&b.side===1&&b.d>4),4.85,-3.18,gateYaw-PI/2,4.16,2.57)
+for(const [i,u,v,w,d] of [[0,.368,-14.47,3.82,4.36],[1,-.217,-18.57,4.05,4.24],
+  [2,4.584,-17.9,3.58,2.72],[3,4.044,-21.38,3.42,3.52]]){
+  const b=entryRows[i]
+  moveFront(b,u,v,spine-b.side*PI/2,w,d)
+}
+moveFront(lots.find(b=>b.lane===13),8.39,-13.91,gateYaw+PI-.085,3.80,3.62)
+const farther=lots.filter(b=>b.lane===2 || b.lane===3)
+for(const [i,u,v,w,d] of [[0,-.952,-23.43,3.36,3.18],[1,-1.52,-26.97,3.71,4.97],
+  [2,-2.06,-30.44,3.23,4.83],[3,3.49,-24.84,3.52,4.29],[4,2.95,-28.61,4.06,3.68],
+  [5,-2.55,-33.99,3.41,4.77],[6,2.20,-33.45,3.48,3.07],[7,1.85,-36.88,3.35,2.72]]){
+  const b=farther[i], angle=i>=5?.105:.151
+  moveFront(b,u,v,gateYaw+angle-b.side*PI/2,w,d)
+}
 const branch=(points,width)=>{
   const route=[lanes[0].pts[1],...points.map(p=>gatePoint(...p))]
   for(let i=1;i<route.length;i++){
@@ -227,10 +257,10 @@ const branch=(points,width)=>{
 }
 // The visitor's right is the broad through route. A secondary gallery sits
 // under the building to the left of a flight. Its far end is inferred.
-export const leftFork=branch([[-3.63,-6.75],[-3.73,-8.28],[-3.73,-10.55],
-  [-5.65,-10.64]],[2.45,1.70,1.54,1.86])
-export const rightFork=branch([[3.08,-6.72],[3.25,-9.68],[3.29,-11.65],
-  [1.72,-12.15],[.275,-11.95]],[2.45,3.04,3,2.72,2.55])
+export const leftFork=branch([[0,-5.6],[-3.63,-6.75],[-3.73,-8.28],[-3.73,-10.55],
+  [-5.65,-10.64]],[4.8,2.45,1.70,1.54,1.86])
+export const rightFork=branch([[.885,-4.13],[1.95,-5.95],[2.91,-7.98],
+  [3.105,-9.81],[3.11,-11.90]],[3.05,3.14,3.02,2.96,3.12])
 export const gateSteps={from:gatePoint(-2.34,-7.98),to:gatePoint(-2.34,-10.94),lo:A,hi:A+16*.17,w:1.04}
 export const plan = { lanes, stairs, squares, shops: lots, corners }
 // Cream and pale blue houses that overlook the lanes in the photographs.

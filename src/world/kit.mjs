@@ -40,6 +40,22 @@ const color = `
   vec3 stoneR=texture2D(uStoneN,st*.47).xyz*2.-1.;
   float n=stoneR.z*.53+.53;
   bumps=stoneR.xy*.94;
+  if(abs(vW.x-25.)<23. && abs(vW.z-82.)<14. && vW.y>1618.7){
+    // Split facing stone. A large joint pattern with finer mineral detail.
+    vec2 uv=st*vec2(.198,.268);
+    vec2 cell=uv+(texture2D(uNoise,st*.76).ar-.5)*.0067+(a1.gr-.5)*.018;
+    cell.y+=.013*sin(uv.x*13.)+.0012*sin(cell.x*121.);
+    vec2 fill=vec2(1.,.21875);
+    vec2 tile=fract(cell)*fill+vec2(0.,.78125);
+    vec3 ashlar=textureGrad(uSigns,tile,dFdx(cell)*fill,dFdy(cell)*fill).rgb;
+    vec3 normalFace=texture2D(uRockN,st*.832).xyz*2.-1.;
+    float t=dot(texture2D(uRock,st*.9).rgb,vec3(.29,.60,.11));
+    float val=dot(ashlar,vec3(.32,.59,.09));
+    s=mix(s,vec3(1.),.66)*mix(ashlar*3.57,vec3(1.),.116)*clamp(t*3.57+.57,.64,1.5);
+    bumps=normalFace.xy*.85+stoneR.xy*.32;
+    dent=clamp(val*3.8+.52,.66,1.);
+    shine=.093;
+  }
   tone*=s*mix(1.,n*n,.8)*(.76+.46*a0.a);
  }else if(kind<1.5){
   vec3 s=texture2D(uStucco,st*.4).rgb/vec3(.2747,.2261,.156);
@@ -67,7 +83,7 @@ const color = `
   vec3 slabN=texture2D(uSlateN,q).rgb*2.-1.;
   float luminance=dot(albedo,vec3(.31,.61,.08));
   vec3 dye=mix(vec3(.94,.965,1.03),vec3(1.08,1.02,.96),z.a);
-  tone*=clamp(11.5*luminance-.486,.175,2.01)*dye*(.66+.64*z.r);
+  tone*=clamp(10.7*luminance-.401,.175,1.85)*dye*(.72+.52*z.r);
   tone*=mix(1.,.59,uRain);
   bumps=slabN.xy*2.16;
   dent=clamp(slabN.z*1.78-.745,.29,1.);
@@ -88,8 +104,12 @@ const color = `
  else if(kind<10.5){vec4 s=texture2D(uSigns,st);tone=s.rgb;}
  else if(kind<11.5){
   // Open basket weave around a warm lamp.
-  vec2 q=st*vec2(34.,26.);float h=.5+.5*sin(q.x)*sin(q.y);
-  tone*=.55+.6*h;emit=tone*(1.05-h)*(uNight*9.+uDusk*2.6);
+  vec2 q=st*vec2(100.531,141.);
+  float strands=sin(q.x+q.y)*sin(q.x-q.y);
+  float h=mix(.59,smoothstep(-.48,.53,strands),1.-smoothstep(.8,2.9,length(fwidth(q))));
+  bumps=.24*vec2(sin(2.*q.x),-sin(2.*q.y));
+  tone*=.31+.83*h;
+  emit=vec3(1.,.57,.19)*(1.-h)*(uNight*1.93+uDusk*.63+.022);
  }else if(kind<12.5){tone*=.6+.8*a1.r;}
  else if(kind<13.5){
   vec2 uv=st*vec2(1.75,.22)+.04*a1.rg;
@@ -118,7 +138,7 @@ const color = `
  // Ambient visibility around the two basalt plinths, in the shop recess
  // and under the upper house. This survives the mobile no-SSAO preset.
  vec2 delta=vW.xz-vec2(42.72113,85.14912);
- if(abs(delta.x)<16. && abs(delta.y)<13.){
+ if(abs(delta.x)<42. && abs(delta.y)<14.){
    vec2 p=mat2(.16725,.98591,-.98591,.16725)*delta;
    float h=vW.y-1619.3;
    float shaft=length(vec2(abs(p.x)-2.06,p.y));
@@ -126,6 +146,23 @@ const color = `
    float shop=smoothstep(7.76,9.75,-p.y)*(1.-smoothstep(1.04,1.82,abs(p.x)))*(1.-smoothstep(2.54,3.08,h));
    float shelter=smoothstep(7.65,9.14,-p.y)*(1.-smoothstep(-3.4,-2.72,p.x))*(1.-smoothstep(2.52,2.85,h));
    tone*=1.-.58*shop-.55*shelter;
+   float depth=-p.y;
+   float deepShade=smoothstep(7.43,11.25,depth)*(1.-smoothstep(11.85,12.3,depth));
+   float gallery=(1.-smoothstep(-3.32,-2.92,p.x))*(1.-smoothstep(2.16,2.85,h));
+   tone*=1.-.87*deepShade*gallery;
+   if(h<2.91 && depth>1.){
+     float wall=depth<5.1?-2.56:depth<9.42?-4.59:2.56-.151*depth;
+     float rightWall=4.85-max(depth-15.,0.)*.147;
+     float d=min(abs(p.x-wall),abs(p.x-rightWall));
+     float mask=smoothstep(1.12,1.7,depth)*(1.-smoothstep(36.,38.,depth));
+     if(kind==3.){
+       float shopCorner=length(max(vec2(abs(p.x)-1.74,abs(depth-9.25)-1.08),0.));
+       float stepShade=length(max(vec2(abs(p.x+2.34)-.56,abs(depth-9.6)-1.71),0.));
+       if(depth<11.7)d=abs(p.x-rightWall);
+       d=min(d,min(shopCorner,stepShade));
+       tone*=1.-mask*(.35*exp(-d*1.41)+.25*exp(-d*9.1));
+     }else tone*=1.-mask*.44*exp(-max(0.,h)*3.);
+   }
    tone*=1.-.33*exp(-max(h,0.)*3.6)*nearWall;
    if(kind==3.){
      float edge=min(shaft-.46,length(p-vec2(1.88,.785))-.2);
