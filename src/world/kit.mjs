@@ -102,7 +102,7 @@ const color = `
   float h=mix(.59,smoothstep(-.48,.53,strands),1.-smoothstep(.8,2.9,length(fwidth(q))));
   bumps=.24*vec2(sin(2.*q.x),-sin(2.*q.y));
   tone*=.31+.83*h;
-  emit=vec3(1.,.57,.19)*(1.-h)*(uNight*1.93+uDusk*.63+.022);
+  emit=vec3(1.,.53,.17)*mix(.16,1.,(1.-h)*(1.-h))*(uNight*1.05+uDusk*.42+.022);
  }else if(kind<12.5){tone*=.6+.8*a1.r;}
  else if(kind<13.5){
   vec2 uv=st*vec2(1.75,.22)+.04*a1.rg;

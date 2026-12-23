@@ -18,16 +18,12 @@ import arain from '../assets/materials/rain.webp'
 import adusk from '../assets/materials/dusk.webp'
 import figBark from '../assets/flora/talqah.webp'
 import figBarkN from '../assets/flora/talqahN.webp'
-import slate from '../assets/materials/slate_Diffuse.jpg'
-import slateN from '../assets/materials/slate_nor_gl.jpg'
 import souqWall from '../assets/materials/souqWall.webp'
 import souqWallN from '../assets/materials/souqWallN.webp'
 import souqPave from '../assets/materials/souqPave.webp'
 import souqPaveN from '../assets/materials/souqPaveN.webp'
 
 export const surfaces = {
-  slate: [slate, true],
-  slateN: [slateN, false],
   souqWall: [souqWall, true],
   souqWallN: [souqWallN, false],
   souqPave: [souqPave, true],

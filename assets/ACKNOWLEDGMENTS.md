@@ -56,7 +56,7 @@ The following recordings are offered under [CC0 1.0](https://creativecommons.org
 
 ## Scanned materials and HDR skies
 
-- [Slate Floor 02 — Dimitrios Savva, Poly Haven](https://polyhaven.com/a/slate_floor_02). CC0, 2K albedo and OpenGL normal maps with in-game mineral tint and adjusted relief. The market entrance and its branching layout were rebuilt from the project owner's photograph and the visitor videos supplied directly by the project owner. The second walk shows the right shop row from approximately 4 to 24 seconds. The new stone piers, metal panels, signs and grouted masonry are procedural. The route is an interpretation with estimated dimensions. The doors beyond the shaded turn and upper landing are inferred.
+- [Slate Floor 02 — Dimitrios Savva, Poly Haven](https://polyhaven.com/a/slate_floor_02). CC0. `blender/souq_stone.py` resamples this scan stone by stone into the market's walls and paving, with new joints, tints and relief (`souqWall*.webp`, `souqPave*.webp`). The original 2K maps stay in `assets/materials/` as its input and are not part of the built game. The market entrance and its branching layout were rebuilt from the project owner's photograph and the visitor videos supplied directly by the project owner. The second walk shows the right shop row from approximately 4 to 24 seconds. The new stone piers, metal panels, signs and grouted masonry are procedural. The route is an interpretation with estimated dimensions. The doors beyond the shaded turn and upper landing are inferred.
 
 [Poly Haven CC0 assets](https://polyhaven.com/license) were resized, channel packed or logarithmically encoded for the real-time renderer. The panoramic skies are used for light and clouds. The mountains and route are built in the game.
 
@@ -89,6 +89,14 @@ The following recordings are offered under [CC0 1.0](https://creativecommons.org
 - [Grass Bermuda 01 — Rico Cilliers](https://polyhaven.com/a/grass_bermuda_01)
 - [Nettle Plant — Rob Tuytel, Rico Cilliers](https://polyhaven.com/a/nettle_plant)
 - [Shrub 02 — Rico Cilliers](https://polyhaven.com/a/shrub_02)
+
+## Made in Blender for this game
+
+The scripts in `blender/` rebuild these files.
+
+- The Talqah fig, with its trunk, roots, limbs and bark maps · `talqah.py`. The shape is sculpted after the visitor clips. It is not a scan.
+- Roadside grass and flowers · `verge.py`. Terrace plants · `flora.py`. Car wheels · `wheels.py`.
+- Market wall and paving stone · `souq_stone.py`, derived from the CC0 slate scan above.
 
 ## Software and typography
 
