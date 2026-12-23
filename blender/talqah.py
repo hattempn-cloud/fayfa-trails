@@ -130,14 +130,19 @@ def reach_for(a):
 
 
 def limb(start, a, length, rise, r0, r1, depth, sway=.35):
+    # Old figs change heading at every scar, so limbs run in shallow elbows.
     knots = []
-    n = 5
+    n = 7 if depth == 0 else 5
+    x, y, z = start[0], start[1], start[2]
+    phase, waves = rand(0, tau), rand(.9, 1.7)
     for q in range(n + 1):
         t = q / n
         up = rise * (1 - (1 - t) ** 1.8) - .35 * t ** 3
-        side = sway * sin(t * rand(4, 7) + a * 3) * t
-        knots.append((start[0] + cos(a) * length * t - sin(a) * side, start[1] + sin(a) * length * t + cos(a) * side,
-                      start[2] + up, r0 + (r1 - r0) * t ** .75))
+        up += (.26 if depth == 0 else .15) * (sin(waves * tau * t + phase) - sin(phase)) * min(1, 2.5 * t)
+        knots.append((x, y, z + up, r0 + (r1 - r0) * t ** .75))
+        h = a + rand(-1, 1) * (.46 if depth == 0 else .62) * (1 if q else .3) + sway * .5 * sin(waves * tau * t)
+        x += cos(h) * length / n
+        y += sin(h) * length / n
     path = curve(knots, 6 * n)
     tube(path, 12 if depth == 0 else 9)
     return path
@@ -158,7 +163,21 @@ for a, tip in stems:
             if s == 1:
                 ends.append((at, .7))
             for w in (-1, 1):
-                twigs.append((sub[int(len(sub) * .7)], h + w * rand(.5, .9), rand(.8, 1.5), rand(.2, .8)))
+                twigs.append((sub[int(len(sub) * .7)], h + w * rand(.5, .9), rand(.8, 1.5), rand(.3, 1.1)))
+                twigs.append((sub[int(len(sub) * .45)], h + w * rand(.7, 1.3), rand(.5, 1.1), rand(.4, 1.2)))
+# Low limbs reach out over the paved terrace on the valley side, a little
+# above head height, as in the visitor clips.
+for g, length, rise in ((-1.18, 7.3, .55), (-1.72, 7.6, .35), (-2.25, 6.7, .8), (-.55, 6.0, .9), (2.95, 5.4, .7)):
+    tip = min(stems, key=lambda s: abs((s[0] - g + pi) % tau - pi))[1]
+    path = limb((tip[0], tip[1], 6.15), g, length, rise, .2, .07, 0)
+    ends.append((path[-1], .8))
+    for s in range(4):
+        at = path[int(len(path) * (.32 + .17 * s))]
+        h = g + (1 if s % 2 else -1) * rand(.6, 1.1)
+        sub = limb(at, h, rand(1.5, 2.7), rand(.7, 1.7), at[3] * .6, .045, 1, .2)
+        ends.append((sub[-1], .6))
+        for w in (-1, 0, 1):
+            twigs.append((sub[int(len(sub) * (.55 + .15 * w))], h + w * rand(.5, 1.1), rand(.6, 1.2), rand(.5, 1.3)))
 say("skeleton", len(points), "points", len(ends), "leaf anchors")
 
 mesh = bpy.data.meshes.new("Talqah volume")
@@ -227,7 +246,7 @@ low.select_set(True)
 bpy.context.view_layer.objects.active = low
 tris = sum(len(p.vertices) - 2 for p in low.data.polygons)
 dec = low.modifiers.new("Reduce", "DECIMATE")
-dec.ratio = 15500 / tris
+dec.ratio = 20500 / tris
 bpy.ops.object.modifier_apply(modifier=dec.name)
 for name in ("radial", "along"):
     low.data.attributes.remove(low.data.attributes[name])
@@ -335,13 +354,18 @@ crack = grain(21, 1.25, 3, .5)
 patch = node("ShaderNodeTexNoise", Scale=1.1, Detail=5)
 geo = node("ShaderNodeNewGeometry")
 L.new(geo.outputs["Position"], patch.inputs["Vector"])
-tone = ramp(fine, [(.28, (.112, .088, .066)), (.5, (.262, .222, .175)), (.74, (.43, .38, .315))])
+tone = ramp(fine, [(.26, (.205, .165, .125)), (.5, (.40, .345, .27)), (.74, (.58, .515, .42))])
 tone = blend("MULTIPLY", .75, tone, ramp(wide, [(.3, (.5, .46, .43)), (.62, (1.1, 1.06, 1))]))
 fissure = ramp(crack, [(.40, (0, 0, 0)), (.47, (1, 1, 1))])
-tone = blend("MULTIPLY", .72, tone, blend("ADD", 1.0, fissure, (.23, .19, .16)))
-tone = blend("MULTIPLY", .8, tone, ramp(patch.outputs[0], [(.33, (.66, .62, .56)), (.66, (1.22, 1.17, 1.1))]))
+# The trunk is fissured, the upper limbs are smooth and pale.
 height = node("ShaderNodeSeparateXYZ")
 L.new(geo.outputs["Position"], height.inputs[0])
+rough_z = node("ShaderNodeMapRange")
+for k, v in enumerate((3.6, 6.6, .66, .2)):
+    rough_z.inputs[k + 1].default_value = v
+L.new(height.outputs[2], rough_z.inputs[0])
+tone = blend("MULTIPLY", rough_z.outputs[0], tone, blend("ADD", 1.0, fissure, (.23, .19, .16)))
+tone = blend("MULTIPLY", .8, tone, ramp(patch.outputs[0], [(.33, (.66, .62, .56)), (.66, (1.22, 1.17, 1.1))]))
 low_z = node("ShaderNodeMapRange")
 for k, v in enumerate((3.2, -.2, 0, .85)):
     low_z.inputs[k + 1].default_value = v

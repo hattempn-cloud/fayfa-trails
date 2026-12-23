@@ -51,14 +51,14 @@ export async function loadSurfaces(phone = false, race = true) {
   branchGeometry = collection.branches
   const tex = new T.TextureLoader()
   const jobs = Object.entries({ ...surfaces, ...plants }).map(async ([key, [src, srgb]]) => {
-    if (race && /^(slate|talqah)/.test(key)) return
+    if (race && /^(slate|souq|talqah)/.test(key)) return
     const t = await tex.loadAsync(src)
     if (phone) phoneTexture(t, key)
     t.name = key
     t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
     t.wrapS = T.RepeatWrapping
     if (!['monsoon', 'morning', 'rain', 'dusk'].includes(key)) t.wrapT = T.RepeatWrapping
-    t.anisotropy = ['roadColor', 'roadNormal', 'fineNormal', 'gutter','slate','slateN','stone','stoneN'].includes(key)
+    t.anisotropy = ['roadColor', 'roadNormal', 'fineNormal', 'gutter','slate','slateN','souqWall','souqWallN','souqPave','souqPaveN','stone','stoneN'].includes(key)
       ? phone
         ? 8
         : 12

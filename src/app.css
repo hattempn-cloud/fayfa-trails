@@ -143,6 +143,9 @@ kbd{font:600 14px Outfit,sans-serif;border:1.5px solid currentColor;border-radiu
 #list button span{font:600 14px Outfit,Cairo,sans-serif;flex:none}
 #list button[aria-current=true]{color:#a63c14}
 .credit{font-size:13px;font-weight:500;line-height:1.6}
+.legend{list-style:none;margin:14px 0 0;padding:0;font-size:14px;font-weight:600;line-height:1.5}
+.legend li{display:flex;align-items:center;gap:10px;padding:3px 0}
+.legend i{flex:none;width:22px;height:15px;border-radius:3px;background:var(--c);border:1.5px solid var(--l)}
 @media(max-height:480px){#map{grid-template-columns:minmax(0,1fr) 270px}.stage[dir=rtl] #map{grid-template-columns:270px minmax(0,1fr)}#card h2{font-size:20px}}
 @media(max-width:760px) and (orientation:portrait){#map,.stage[dir=rtl] #map{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 44%}.stage[dir=rtl] #map aside{order:0}}
 @media(prefers-reduced-motion:reduce){#place{animation-timing-function:step-end}#veil,#note,.bar i{transition:none}}

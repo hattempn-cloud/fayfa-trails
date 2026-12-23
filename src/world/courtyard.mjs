@@ -6,14 +6,14 @@ import { C,cos,sin,PI } from '../core.mjs'
 // A walker can follow the passage underneath or take the stairs onto the roof.
 export function courtyard(m,uv) {
   const k=m.k.frame(0,A,0), h=tree.y-A
-  const wood=C(0x805133), trim=C(0xae8158), dark=C(0x292625), white=C(0xe4d8be)
+  const wood=C(0x7a553c), trim=C(0xa5815f), dark=C(0x292625), white=C(0xe4d8be)
   const stone=C(0x86786b), pale=C(0xa9a197), frames=[]
   const {x,w,z,n,run}=flight
   const last=z+run, start=x-w/2, end=x+w/2
   const rise=h/n, tread=run/n
   for(let i=0;i<n;i++){
     const top=(i+1)*rise
-    k.box(x,-.35,z+(i+.5)*tread,w,top+.35,tread+.003,stone,K.rubble)
+    k.box(x,-.35,z+(i+.5)*tread,w,top+.35,tread+.003,stone,K.rubble,{s:-i*tread})
     k.box(x,top-.055,z+(i+.5)*tread-.01,w+.015,.056,tread+.018,pale,K.plaster)
   }
   k.box(x,-.36,last+.48,w,h+.36,.96,stone,K.rubble)

@@ -47,6 +47,9 @@ export const words = {
   away: ['تبعد', 'Away'],
   byRoad: ['بالطريق', 'by road'],
   visited: ['زرتها', 'Visited'],
+  mapBuilt: ['مبنى حدوده من بيانات خرائط', 'Building outline from map data'],
+  mapGuess: ['مبنى موقعه تقديري', 'Building placed by estimate'],
+  mapSite: ['مرافق منتزه تقريبية', 'Approximate park facilities'],
   mapCredit: [
     '© مساهمو OpenStreetMap · Copernicus DEM · GlobalBuildingAtlas ‏(CC BY-NC 4.0). مخطط السوق تقريبي. الخريطة للّعب فقط.',
     '© OpenStreetMap contributors · Copernicus DEM · GlobalBuildingAtlas (CC BY-NC 4.0). Market layout is approximate. For play only.',

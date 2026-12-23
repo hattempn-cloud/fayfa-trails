@@ -4,18 +4,20 @@ import { HX, HZ } from './ground.mjs'
 import { parks, parkFor } from './parks.mjs'
 import { path as walk, extent } from './trail.mjs'
 import { plan, gateSteps, tree, stairSteps, A, terrace, flight as access } from './bazaarPlan.mjs'
+import { Sheet, halo, roadNames, mark, furniture } from './cartography.mjs'
 // The interactive map and the corner map. Both are drawn from the game's own
 // terrain and road graph, so what is shown is what can be driven.
-const STEP = 8
+// Colour, real width in metres and least width in pixels of each road class.
 const roadStyle = [
-  ['#ffd166', 5.4],
-  ['#ffe08f', 4.4],
-  ['#fff4d8', 3.6],
-  ['#ffffff', 3],
-  ['#f0efe6', 2.6],
-  ['#e6e0d2', 2.4],
-  ['#cdb58f', 1.9],
+  ['#f9c04a', 7.2, 4.4],
+  ['#ffdc82', 6.2, 3.5],
+  ['#fffaf0', 5.2, 2.5],
+  ['#ffffff', 5, 2.3],
+  ['#f6f1e4', 4.4, 2],
+  ['#efe8d8', 4.2, 1.7],
+  ['#a87a45', 3.4, 1.5],
 ]
+const TRACK = 6
 
 // Cache the market in metres, so the rotating mini map and the detailed
 // pedestrian map use exactly the same thresholds, alleys and flights.
@@ -157,33 +159,8 @@ export class Chart {
     this.pointers = new Map()
   }
   relief() {
-    const w = (2 * HX) / STEP,
-      h = (2 * HZ) / STEP,
-      c = (this.base = document.createElement('canvas'))
-    c.width = w
-    c.height = h
-    const g = c.getContext('2d'),
-      im = g.createImageData(w, h),
-      gr = this.ground
-    for (let j = 0, o = 0; j < h; j++)
-      for (let i = 0; i < w; i++, o += 4) {
-        const x = (i + 0.5) * STEP - HX,
-          z = (j + 0.5) * STEP - HZ
-        const y = gr.lattice(x, z),
-          sx = gr.lattice(x + STEP, z) - y,
-          sz = gr.lattice(x, z + STEP) - y
-        // Light from the north west, as printed maps do.
-        const l = clamp((sx * 0.5 + sz * 0.5 + STEP * 0.72) / hypot(sx, sz, STEP), 0, 1.3)
-        const t = clamp((y - 600) / 1150),
-          wood = gr.mask('trees', x, z),
-          band = abs(((y / 50) % 1) - 0.5) > 0.47 ? 0.9 : 1
-        const s = (0.42 + 0.72 * l) * band
-        im.data[o] = (74 + 88 * t - 26 * wood) * s
-        im.data[o + 1] = (98 + 62 * t - 8 * wood) * s
-        im.data[o + 2] = (66 + 50 * t - 16 * wood) * s
-        im.data[o + 3] = 255
-      }
-    g.putImageData(im, 0, 0)
+    const gr = this.ground
+    this.sheet = new Sheet(gr)
     const net = gr.net
     this.paths = roadStyle.map(() => new Path2D())
     for (const e of net.edges) {
@@ -192,6 +169,7 @@ export class Chart {
       for (let i = e.from + 1; i <= e.to; i++) p.lineTo(net.x[i], net.z[i])
     }
     this.houses = new Path2D()
+    this.mapped = new Path2D()
     this.parks = new Path2D()
     this.sites = new Path2D()
     for (const q of parks) {
@@ -204,34 +182,57 @@ export class Chart {
       const ring = q.outline ?? [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b]) => [
         q.x + (c*a*q.w+s*b*q.d)*.5, q.z + (c*b*q.d-s*a*q.w)*.5
       ])
-      const path=q.outline || (gr.atlas && parkFor(q)) ? this.sites : this.houses
+      // Footprints from OpenStreetMap or the building atlas, rough park
+      // facilities, and houses placed by estimate each get their own ink.
+      const path=gr.atlas && parkFor(q) ? this.sites : q.outline || q.mapped ? this.mapped : this.houses
       path.moveTo(...ring[0])
       for(let i=1;i<ring.length;i++) path.lineTo(...ring[i])
       path.closePath()
     }
   }
   // Draw the ground, roads and route into any context. `rot` turns the map.
-  paint(g, w, h, { x, z, k, rot = 0 }, route, dpr) {
+  paint(g, w, h, view, route, dpr, full = false) {
+    const { x, z, k, rot = 0 } = view
     g.setTransform(dpr, 0, 0, dpr, 0, 0)
-    g.fillStyle = '#3c4a35'
+    g.fillStyle = '#8d9b78'
     g.fillRect(0, 0, w, h)
     g.translate(w / 2, h / 2)
     g.rotate(-rot)
     g.scale(k, k)
     g.translate(-x, -z)
-    g.imageSmoothingEnabled = true
-    g.drawImage(this.base, -HX, -HZ, 2 * HX, 2 * HZ)
-    g.fillStyle = 'rgba(81,160,102,.76)'
-    g.fill(this.parks)
-    g.strokeStyle = '#b4dfa5'
-    g.lineWidth = .95/k
-    g.stroke(this.parks)
     g.lineCap = g.lineJoin = 'round'
+    if (full) this.sheet.draw(g, view, w, h)
+    else {
+      g.imageSmoothingEnabled = true
+      g.drawImage(this.sheet.canvas, -HX, -HZ, 2 * HX, 2 * HZ)
+    }
+    g.fillStyle = 'rgba(104,176,104,.55)'
+    g.fill(this.parks)
+    g.strokeStyle = '#3f7f43'
+    g.lineWidth = 1.3/k
+    g.stroke(this.parks)
     if (k > 0.22) {
-      g.fillStyle = 'rgba(248,240,222,.82)'
-      g.fill(this.houses)
-      g.fillStyle = '#ffe1aa'
-      g.fill(this.sites)
+      if (full && k > .34) {
+        // A short shadow lifts the buildings off the relief.
+        g.save()
+        g.translate(1.5, 1.7)
+        g.fillStyle = 'rgba(52,38,24,.36)'
+        g.fill(this.houses)
+        g.fill(this.mapped)
+        g.restore()
+      }
+      for (const [path, fill, line] of [
+        [this.houses, '#f4ead7', 'rgba(116,92,66,.72)'],
+        [this.mapped, '#dd9c74', '#7a4027'],
+        [this.sites, '#dcebc0', '#54783f'],
+      ]) {
+        g.fillStyle = fill
+        g.fill(path)
+        if (!full || k < .34) continue
+        g.strokeStyle = line
+        g.lineWidth = min(.6, .9/k)
+        g.stroke(path)
+      }
       const p = this.bazaar
       if (hypot(x - p.x, z - p.z) <= .5 * (hypot(p.w, p.h) + hypot(w, h) / k))
         drawMarket(g, p, k)
@@ -244,27 +245,60 @@ export class Chart {
       g.strokeStyle='#077347'
       g.stroke(this.walk)
     }
-    const thin = max(1, 1.15 / k / 3)
-    const small = k < 0.16 ? 5 : 6
+    // All edges first and then all surfaces, so junctions stay open.
+    const small = k < 0.16 ? 5 : 6,
+      slim = k < .2 ? .72 : 1
+    const width = (i) => max(roadStyle[i][1], (roadStyle[i][2] * slim) / k)
+    g.strokeStyle = '#5b4127'
+    for (let i = min(small, TRACK - 1); i >= 0; i--) {
+      g.lineWidth = width(i) + (k < .2 ? 1.3 : 2) / k
+      g.stroke(this.paths[i])
+    }
     for (let i = small; i >= 0; i--) {
-      const width = max(roadStyle[i][1] * 1.4, (roadStyle[i][1] / 3) * thin * 1.7)
-      g.strokeStyle = 'rgba(28,26,20,.75)'
-      g.lineWidth = width + 2.2 / k
-      g.stroke(this.paths[i])
       g.strokeStyle = roadStyle[i][0]
-      g.lineWidth = width
+      g.lineWidth = i === TRACK && k > 1 ? 2.2 : width(i)
+      if (i === TRACK) g.setLineDash([max(5, 6 / k), max(3.6, 4 / k)])
       g.stroke(this.paths[i])
+      g.setLineDash([])
+    }
+    if (full && k > 1.5) {
+      g.strokeStyle = 'rgba(122,84,30,.62)'
+      g.lineWidth = .22
+      g.setLineDash([3, 4])
+      g.stroke(this.paths[0])
+      g.stroke(this.paths[1])
+      g.setLineDash([])
     }
     if (route) {
       g.beginPath()
       route.points.forEach((p, i) => (i ? g.lineTo(p.x, p.z) : g.moveTo(p.x, p.z)))
-      g.strokeStyle = '#05384a'
-      g.lineWidth = 9 / k
+      g.strokeStyle = '#fffdf4'
+      g.lineWidth = 9.5 / k
       g.stroke()
-      g.strokeStyle = '#2fc7ff'
-      g.lineWidth = 5.5 / k
+      g.strokeStyle = '#0b63c4'
+      g.lineWidth = 6 / k
       g.stroke()
+      if (full) this.chevrons(g, route.points, k)
     }
+  }
+  // White arrowheads show the way along the route.
+  chevrons(g, points, k) {
+    let left = 40 / k
+    g.beginPath()
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i], dx = b.x - a.x, dz = b.z - a.z, L = hypot(dx, dz)
+      while (left < L) {
+        const u = dx / L, v = dz / L, px = a.x + u * left, pz = a.z + v * left, s = 2.6 / k
+        g.moveTo(px - (u + v) * s, pz - (v - u) * s)
+        g.lineTo(px, pz)
+        g.lineTo(px - (u - v) * s, pz - (v + u) * s)
+        left += 62 / k
+      }
+      left -= L
+    }
+    g.strokeStyle = '#fff'
+    g.lineWidth = 1.7 / k
+    g.stroke()
   }
   arrow(g, x, y, yaw, size, color = '#ff5a1f') {
     g.save()
@@ -542,7 +576,7 @@ export class Chart {
     v.x = clamp(v.x, -mx, mx)
     v.z = clamp(v.z, -mz, mz)
     const s = this.state
-    this.paint(g, w, h, v, s.route?.(), dpr)
+    this.paint(g, w, h, v, s.route?.(), dpr, true)
     g.setTransform(dpr, 0, 0, dpr, 0, 0)
     const ar = s.lang === 'ar'
     g.textAlign = 'center'
@@ -551,27 +585,31 @@ export class Chart {
     const sorted = [...this.places].sort(
       (a, b) => (b.id === this.selected?.id) - (a.id === this.selected?.id)
     )
-    for (const p of sorted) {
+    // Signs first, so no name is written underneath one.
+    const shown = []
+    for (const p of [...sorted].reverse()) {
       const [x, y] = this.screen(p.x, p.z),
         on = this.selected?.id === p.id
-      if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue
-      g.beginPath()
-      g.arc(x, y, on ? 9 : 6.5, 0, 7)
-      g.fillStyle = on ? '#ff5a1f' : p.trust === 'approx' ? '#fff3c4' : '#ffffff'
-      g.strokeStyle = '#4a2208'
-      g.lineWidth = 3
-      g.setLineDash(p.trust === 'approx' ? [3, 2.4] : [])
-      g.fill()
-      g.stroke()
-      g.setLineDash([])
+      if (x < -10 || y < -10 || x > w + 10 || y > h + 40) continue
+      const tall = mark(g, p, x, y, on)
+      shown.unshift({ p, x, y, on, tall })
+      taken.push(tall > 14 ? { x, y: y - 20, w: 26 } : { x, y, w: 10 })
+    }
+    if (v.k < 1.8)
+      for (const p of [s.pos, s.car]) if (p) {
+        const [x, y] = this.screen(p.x, p.z)
+        taken.push({ x, y, w: 20 })
+      }
+    for (const { p, x, y, on, tall } of shown) {
       const text = ar ? p.ar : p.en
-      g.font = (on ? '700 16px ' : '600 14px ') + (ar ? 'Cairo' : 'Outfit') + ', sans-serif'
+      g.direction = ar ? 'rtl' : 'ltr'
+      g.font = (on ? '700 17px ' : '700 15px ') + (ar ? 'Cairo' : 'Outfit') + ', sans-serif'
       const tw = g.measureText(text).width + 14
       const detail = p.id === 'market' && v.k >= 1.8
       const tx = detail ? clamp(x, tw / 2 + 6, w - tw / 2 - 6) : x
-      let ty = y - (detail ? 10 * v.k + 17 : 21)
+      let ty = detail ? y - 10 * v.k - 17 : tall > 14 ? y + 15 : y - tall - 10
       if (detail && ty < 14) ty = y + 11 * v.k + 17
-      if (taken.some((t) => abs(t.x - tx) < (t.w + tw) / 2 && abs(t.y - ty) < 22)) ty = y + 22
+      if (taken.some((t) => abs(t.x - tx) < (t.w + tw) / 2 && abs(t.y - ty) < 22)) ty = tall > 14 ? y - tall - 12 : y + 23
       if (taken.some((t) => abs(t.x - tx) < (t.w + tw) / 2 && abs(t.y - ty) < 22) && !on) continue
       taken.push({ x: tx, y: ty, w: tw })
       if (detail) {
@@ -582,14 +620,16 @@ export class Chart {
         g.strokeStyle = '#4a2208'
         g.stroke()
       }
-      g.fillStyle = 'rgba(24,20,14,.82)'
-      g.beginPath()
-      g.roundRect(tx - tw / 2, ty - 11, tw, 22, 6)
-      g.fill()
-      g.fillStyle = '#fff'
-      g.fillText(text, tx, ty + 1)
+      halo(g, text, tx, ty + 1, on ? '#a8320c' : '#2c1d10', 'rgba(255,252,240,.95)', 4.5)
     }
+    g.direction = 'inherit'
     this.marketLabels(g, ar, taken, w, h)
+    for (const p of [s.pos, s.car]) if (p) {
+      const [x, y] = this.screen(p.x, p.z)
+      taken.push({ x, y, w: 30 })
+    }
+    roadNames(g, this.ground.net, v, w, h, taken)
+    this.sheet.heights(g, v, w, h, taken)
     if (this.selected?.point) {
       const [x, y] = this.screen(this.selected.x, this.selected.z)
       g.beginPath()
@@ -611,25 +651,7 @@ export class Chart {
       g.stroke()
     }
     this.arrow(g, ...this.screen(s.pos.x, s.pos.z), s.yaw, 13)
-    // Scale bar and north mark.
-    const target = 110 / v.k,
-      unit = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].reduce((a, b) => (b <= target ? b : a), 1),
-      len = unit * v.k
-    g.strokeStyle = g.fillStyle = '#fff'
-    g.lineWidth = 3
-    g.beginPath()
-    g.moveTo(18, h - 26)
-    g.lineTo(18, h - 18)
-    g.lineTo(18 + len, h - 18)
-    g.lineTo(18 + len, h - 26)
-    g.stroke()
-    g.font = '600 13px ' + (ar ? 'Cairo' : 'Outfit') + ', sans-serif'
-    g.direction = ar ? 'rtl' : 'ltr'
-    g.fillText(unit >= 1000 ? unit / 1000 + (ar ? ' كم' : ' km') : unit + (ar ? ' م' : ' m'), 18 + len / 2, h - 32)
-    this.arrow(g, 30, 36, 0, 12, '#1d2b22')
-    g.fillStyle = '#fff'
-    g.fillText('N', 30, 60)
-    g.direction = 'inherit'
+    furniture(g, v.k, h, ar)
   }
 }
 const { round } = Math

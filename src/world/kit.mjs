@@ -20,13 +20,16 @@ export const K = {
   bark: 13,
   basalt: 14,
   brassSign: 15,
+  enamel: 16,
 }
 const vertexHead = 'attribute vec3 aFinish;attribute vec3 color;varying vec3 vFinish;varying vec3 vPaint;\n'
 const head = `
 varying vec3 vFinish;varying vec3 vPaint;
 uniform sampler2D uSigns;
-uniform sampler2D uSlate;
-uniform sampler2D uSlateN;
+uniform sampler2D uSouqWall;
+uniform sampler2D uSouqWallN;
+uniform sampler2D uSouqPave;
+uniform sampler2D uSouqPaveN;
 `
 const color = `
  float kind=floor(vFinish.z+.5);vec2 st=vFinish.xy;
@@ -36,11 +39,14 @@ const color = `
  vec2 frameUV=st;
  vec3 tone=vPaint;float shine=0.;vec3 emit=vec3(0.);float dent=1.;
  if(kind<.5){
-  vec3 s=mix(vec3(.2),texture2D(uStone,st*.47).rgb,.72)/vec3(.236,.194,.15);
-  vec3 stoneR=texture2D(uStoneN,st*.47).xyz*2.-1.;
-  float n=stoneR.z*.53+.53;
-  bumps=stoneR.xy*.94;
-  tone*=s*mix(1.,n*n,.8)*(.76+.46*a0.a);
+  // Split slate laid with shims, made in blender/souq_stone.py. The tint
+  // only leans the palette, so grey and rust slabs keep their own colour.
+  frameUV=st*.3125;
+  vec3 s=texture2D(uSouqWall,frameUV).rgb;
+  vec3 stoneR=texture2D(uSouqWallN,frameUV).xyz;
+  bumps=(stoneR.xy*2.-1.)*1.1;
+  tone=s*mix(vec3(dot(tone,vec3(.3,.59,.11))),tone,.62)*4.3*mix(1.,stoneR.z,.6)*(.8+.38*a0.a);
+  tone*=1.-.28*uRain;
  }else if(kind<1.5){
   vec3 s=texture2D(uStucco,st*.4).rgb/vec3(.2747,.2261,.156);
   tone*=mix(vec3(1.),s,.75)*(.84+.3*a0.r);
@@ -60,25 +66,26 @@ const color = `
   // Sun-bleached and stained timber instead of one saturated orange.
   tone=mix(vec3(dot(tone,vec3(.3,.59,.11))),tone,.84+.14*a1.r)*(.88+.24*a0.a);
  }else if(kind<3.5){
-  // Photogrammetry of split slate with world-aligned joints. The same
+  // Irregular flags in pale mortar with world-aligned joints. The same
   // pattern continues through the gate onto the fork and into each doorway.
-  vec2 q=mat2(.921,-.39,.39,.921)*vW.xz*.347;
+  vec2 q=mat2(.921,-.39,.39,.921)*vW.xz*.238;
   frameUV=q;
   vec4 z=texture2D(uNoise,vW.xz*.12);
-  vec3 albedo=texture2D(uSlate,q).rgb;
-  vec3 slabN=texture2D(uSlateN,q).rgb*2.-1.;
-  float luminance=dot(albedo,vec3(.31,.61,.08));
-  vec3 dye=mix(vec3(.94,.965,1.03),vec3(1.08,1.02,.96),z.a);
-  tone*=clamp(11.5*luminance-.486,.175,2.01)*dye*(.66+.64*z.r);
+  vec3 slabN=texture2D(uSouqPaveN,q).rgb;
+  vec3 dye=mix(vec3(1.02,.99,.93),vec3(1.17,1.05,.89),z.a);
+  tone=texture2D(uSouqPave,q).rgb*mix(vec3(dot(tone,vec3(.3,.59,.11))),tone,.6)*4.5*dye*(.7+.56*z.r);
   tone*=mix(1.,.59,uRain);
-  bumps=slabN.xy*2.16;
-  dent=clamp(slabN.z*1.78-.745,.29,1.);
+  bumps=(slabN.xy*2.-1.)*1.25;
+  dent=slabN.z;
   shine=(.21+.31*z.g+.41*uRain)*dent;
  }else if(kind<4.5){
-  float u=fract(st.x/.34),v=st.y;
-  float w=fwidth(st.x/.34);
+  float u=fract(st.x/.25),v=st.y;
+  float w=fwidth(st.x/.25);
   float tri=smoothstep(-w,w,(1.-v)-abs(u-.5)*2.);
-  tone=mix(vec3(.05,.047,.045),vec3(.6,.585,.55),tri)*(.8+.35*a0.a);
+  // Quartz chips set in dark plaster between two pale courses.
+  vec4 chip=texture2D(uNoise,st*vec2(2.1,.62));
+  tri=max(tri,smoothstep(.055,.03,min(v,1.-v)));
+  tone=mix(vec3(.05,.047,.045),vec3(.62,.585,.52)*(.62+.6*chip.r)*(.8+.4*chip.a),tri)*(.8+.35*a0.a);
  }else if(kind<5.5){
   emit=tone*(uNight*7.+uDusk*2.2+.16);tone*=.7;
  }else if(kind<6.5){
@@ -90,8 +97,9 @@ const color = `
  else if(kind<10.5){vec4 s=texture2D(uSigns,st);tone=s.rgb;}
  else if(kind<11.5){
   // Open basket weave around a warm lamp.
-  vec2 q=st*vec2(34.,26.);float h=.5+.5*sin(q.x)*sin(q.y);
-  tone*=.55+.6*h;emit=tone*(1.05-h)*(uNight*9.+uDusk*2.6);
+  vec2 q=st*vec2(150.796,150.);float h=.5+.5*sin(q.x)*sin(q.y);
+  h=mix(h,.5,smoothstep(.7,2.4,fwidth(q.y)));
+  tone*=.5+.68*h;emit=tone*(1.12-h)*(uNight*1.5+uDusk*.6)*(.55+.45*smoothstep(-.02,-.4,st.y));
  }else if(kind<12.5){tone*=.6+.8*a1.r;}
  else if(kind<13.5){
   vec2 uv=st*vec2(1.75,.22)+.04*a1.rg;
@@ -111,11 +119,17 @@ const color = `
   tone*=clamp(.54+3.6*tint,.55,1.41)*(.62+.62*a1.a)*vec3(.96,.985,1.);
   dent=clamp(roughN.z,.58,1.);
   shine=.08;
- }else{
+ }else if(kind<15.5){
   tone=texture2D(uSigns,st).rgb;
   float gild=smoothstep(.15,.68,tone.r);
   shine=.06+.36*gild;
   emit=tone*gild*(.043+uNight*.6);
+ }else{
+  // Painted sheet metal, sun-faded and chipped here and there.
+  vec4 wear=texture2D(uNoise,st*vec2(.83,.31)+.13);
+  tone*=(.84+.26*a0.a)*(.92+.14*wear.g);
+  tone=mix(tone,vec3(.085,.05,.032),.5*smoothstep(.7,.8,wear.r));
+  shine=.17;
  }
  // Ambient visibility around the two basalt plinths, in the shop recess
  // and under the upper house. This survives the mobile no-SSAO preset.
@@ -303,6 +317,8 @@ export class Kit {
   lathe(x, y, z, rows, paint, kind, sides = 12) {
     paint = col(paint)
     const f = this.p.length / 3
+    // Masonry needs metres around the drum, other finishes count in turns.
+    const turn = kind === K.rubble ? TAU * max(...rows.map((q) => q[0])) : 1
     for (let k = 0; k < rows.length; k++) {
       const [r, h] = rows[k],
         p = rows[max(0, k - 1)],
@@ -320,7 +336,7 @@ export class Kit {
           -dr / l,
           (sin(g) * dh) / l,
           paint,
-          s / sides,
+          (s / sides) * turn,
           h,
           kind
         )

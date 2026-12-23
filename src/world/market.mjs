@@ -27,7 +27,12 @@ import { basaltGate, paintPlaque } from './basaltGate.mjs'
 import { courtyard } from './courtyard.mjs'
 import { plan, stairSteps, tree, TREAD, A, B, C_, inPoly } from './bazaarPlan.mjs'
 const stone = [0xa3978a, 0x948a7f, 0xb0a28f, 0x9d8f7c, 0x8a827a].map((c) => C(c)),
-  mud = [0x9a7a5a, 0xa98764, 0x8d6e52].map((c) => C(c)),
+  // Lime-washed ochre for a few upper storeys.
+  ochre = [0xd9c9a8, 0xcdb48a, 0xc9a56f].map((c) => C(c)),
+  // Varnished logs and the rust-orange paint of the metal doors.
+  logs = [0x7b563f, 0x6a4a37, 0x89644a].map((c) => C(c)),
+  slat = [0x9c653b, 0x8d5932, 0xa77045].map((c) => C(c)),
+  doors = [0x8f5830, 0x834d2a, 0x996338, 0x7a482b].map((c) => C(c)),
   woods = [0x8d633d, 0x7a5333, 0x9b7047, 0x694a33].map((c) => C(c)),
   paving = C(0x918f8d),
   iron = C(0x191a1c),
@@ -52,12 +57,19 @@ function signSheet() {
       g.textBaseline = 'middle'
       wares.forEach((s, i) => {
         const y = i * 128
-        g.fillStyle = ['#3a2616', '#2b3a30', '#5a2d1c', '#30404a'][i % 4]
-        g.fillRect(4, y + 4, w - 8, 120)
-        g.strokeStyle = '#c9a868'
-        g.lineWidth = 4
-        g.strokeRect(14, y + 14, w - 28, 100)
-        g.fillStyle = '#f3e3bd'
+        // Cream boards with notched corners and a rust-red line.
+        g.fillStyle = ['#ecdcc2', '#e8d3b4', '#eedfca', '#e6d6c4'][i % 4]
+        g.fillRect(2, y + 2, w - 4, 124)
+        g.strokeStyle = ['#a65a36', '#8d4a2c', '#a65a36', '#75503a'][i % 4]
+        g.lineWidth = 5
+        const c = 24
+        g.beginPath()
+        for (const [px, py] of [[12, 12 + c], [12 + c, 12 + c], [12 + c, 12], [w - 12 - c, 12], [w - 12 - c, 12 + c], [w - 12, 12 + c],
+          [w - 12, 116 - c], [w - 12 - c, 116 - c], [w - 12 - c, 116], [12 + c, 116], [12 + c, 116 - c], [12, 116 - c]])
+          g.lineTo(px, y + py)
+        g.closePath()
+        g.stroke()
+        g.fillStyle = '#3a2418'
         g.direction = 'rtl'
         g.font = '700 62px Cairo, sans-serif'
         g.fillText(s.ar, w * 0.67, y + 62)
@@ -223,7 +235,13 @@ export class Market {
           stone[1],
           K.rubble
         )
-        k.rod([x, 1.1, 0.1], [x, H + 1.1, L - 0.1], 0.045, woods[0], K.wood)
+        k.rod([x, 1.1, 0.1], [x, H + 1.1, L - 0.1], 0.052, logs[2], K.bark, 8)
+        // Upright slats between the cheek and the round handrail.
+        const count = Math.round(L / 0.15)
+        for (let q = 1; q < count; q++) {
+          const t = q / count
+          k.box(x, t * H + 0.36, t * L, 0.034, 0.7, 0.075, slat[q % 3], K.wood)
+        }
         for (let q = 0; q <= 3; q++) {
           const t = 0.03 + (q / 3) * 0.94
           k.rod([x, t * H + 0.3, t * L], [x, t * H + 1.1, t * L], 0.04, woods[1], K.wood)
@@ -276,8 +294,10 @@ export class Market {
       f = d / 2
     const tall = r() < 0.34 && b.lane !== 20 && b.lane !== 4 ? 1 : 0,
       h = 3.25 + r() * 0.5,
-      finish = r() < 0.72 || b.lane===0 ? K.rubble : K.mud,
-      body = (finish === K.rubble ? stone : mud)[floor(r() * 3)].clone().multiplyScalar(0.86 + r() * 0.24),
+      // Every front in the visitor clips is split slate. The draw stays, so
+      // the rest of the seeded street does not change.
+      finish = r() < 2 ? K.rubble : K.mud,
+      body = stone[floor(r() * 3)].clone().multiplyScalar(0.86 + r() * 0.24),
       wood = woods[floor(r() * 4)]
     if(b.lane===0) body.copy(C(b.side===1?0x665c51:0x726760))
     const ow = clamp(w * (0.36 + r() * 0.12), 1.5, 2.2),
@@ -340,36 +360,11 @@ export class Market {
       this.solids.box(x, z, (e - a) / 2, (z1 - z0) / 2, b.yaw, b.y - 3, b.y + h + 0.5)
     }
     // Door leaves folded back against the wall, frame and lintel logs.
-    k.box(ox, oh - 0.02, f + 0.02, ow + 0.5, 0.2, 0.3, wood, K.wood, {
-      skip: 'u',
-    })
+    const paint = doors[id % 4], log = logs[id % 3]
+    k.rod([ox - ow / 2 - 0.34, oh + 0.09, f + 0.06], [ox + ow / 2 + 0.3, oh + 0.11, f + 0.05], 0.115, log, K.bark, 9, 0.1)
     for (const e of [-1, 1]) {
-      k.box(ox + e * (ow / 2 + 0.05), 0, f + 0.03, 0.13, oh, 0.16, wood, K.wood)
-      const leaf = ow / 2 - 0.04,
-        a = 0.28 + r() * 0.5
-      k.box(
-        ox + e * (ow / 2 + 0.06 + (leaf / 2) * cos(a)),
-        0.05,
-        f + 0.1 + (leaf / 2) * sin(a),
-        leaf,
-        oh - 0.12,
-        0.055,
-        wood.clone().multiplyScalar(1.2),
-        K.wood,
-        { yaw: -e * a }
-      )
-      for (let q = 0; q < 3; q++)
-        k.box(
-          ox + e * (ow / 2 + 0.06 + (leaf / 2) * cos(a)),
-          0.35 + q * 0.75,
-          f + 0.1 + (leaf / 2) * sin(a),
-          leaf,
-          0.07,
-          0.075,
-          iron,
-          K.iron,
-          { yaw: -e * a }
-        )
+      k.box(ox + e * (ow / 2 + 0.03), 0, f + 0.02, 0.09, oh, 0.13, paint, K.enamel)
+      this.leaf(k, ox + e * (ow / 2 + 0.06), f + 0.1, e, 0.28 + r() * 0.5, ow / 2 - 0.04, oh - 0.12, paint, id % 3 === 0)
     }
     this.goods(k, ware.kind, ox, ow, f - deep, wood)
     // The approach uses stone-clad shop fronts under the upper houses.
@@ -385,7 +380,7 @@ export class Market {
     const beams = floor(w / 0.75)
     for (let i = 0; i < beams; i++) {
       const x = l0 + (w * (i + 0.5)) / beams
-      k.rod([x, h - 0.42, f - 0.2], [x, h - 0.44, f + 0.42 + r() * 0.1], 0.075, wood, K.wood, 6)
+      k.rod([x, h - 0.42, f - 0.2], [x, h - 0.44, f + 0.3 + r() * 0.1], 0.07, 0x3b2a20, K.bark, 7)
     }
     const band = r() < 0.6
     k.box(0, h, 0, w + 0.06, 0.34, d + 0.06, band ? stone[2] : body, band ? K.plaster : finish)
@@ -414,7 +409,7 @@ export class Market {
         w - 0.1,
         H,
         d - back,
-        r() < 0.5 ? C(0xd9c9a8) : body,
+        r() < 0.5 ? ochre[id % 3] : body,
         r() < 0.5 ? K.plaster : finish,
         { s: id }
       )
@@ -430,16 +425,17 @@ export class Market {
       const [x, z] = at(0, -back / 2)
       this.solids.box(x, z, w / 2, (d - back) / 2, b.yaw, b.y + h, b.y + h + H)
     }
-    // Bracket with a diagonal strut and a woven lamp.
+    // A log post against the pier carries a beam, a strut and a woven lamp.
     const side = r1 - r0 > l1 - l0 ? (r0 + r1) / 2 + 0.05 : (l0 + l1) / 2 - 0.05,
       y = 2.95,
       reach = 0.95
-    k.rod([side, y, f - 0.1], [side, y + 0.05, f + reach], 0.055, wood, K.wood)
-    k.rod([side, y - 0.75, f], [side, y, f + reach * 0.72], 0.045, wood, K.wood)
+    k.rod([side, -0.05, f + 0.05], [side + 0.02, y + 0.02, f + 0.05], 0.1, log, K.bark, 9, 0.088)
+    k.rod([side, y, f - 0.12], [side, y + 0.05, f + reach + 0.1], 0.092, log, K.bark, 9, 0.084)
+    k.rod([side, y - 0.72, f + 0.08], [side, y - 0.02, f + reach * 0.66], 0.055, log, K.bark, 7)
     const [sx,sz] = at(0,f+.1)
     this.hooks ??= []
     this.hooks.push({b,p:[sx,b.y+3.53,sz]})
-    this.pendant(k, side, y - 0.02, f + reach - 0.1, 0.34 + r() * 0.2)
+    this.bell(k, side, y, f + reach - 0.1, 0.24 + r() * 0.16)
     // Wall lantern on the other pier, sign over the door.
     const other = side > 0 ? (l0 + l1) / 2 : (r0 + r1) / 2
     if (abs(other) < w / 2 - 0.15) this.lantern(k, other, 2.05, f + 0.14)
@@ -457,7 +453,77 @@ export class Market {
         signUv(wares.indexOf(ware) * 128, 128)
       )
     }
-    if (r() < 0.5) this.planter(k, side > 0 ? l0 + 0.55 : r1 - 0.55, f + 0.32, 0.72)
+    if (r() < 0.5) this.planter(k, side > 0 ? l0 + 0.55 : r1 - 0.55, f + 0.16, 0.72)
+  }
+  // One painted metal door leaf, hinged at x, z and turned away from the wall.
+  leaf(k, x, z, e, a, w, h, paint, grille) {
+    const part = (d, wide, y, high, thick, c, kind = K.enamel) =>
+      k.box(x + e * d * cos(a), y, z + d * sin(a), wide, high, thick, c, kind, { yaw: -e * a })
+    const on = (d, y, out) => [x + e * (d * cos(a) - out * sin(a)), y, z + d * sin(a) + out * cos(a)]
+    const rim = paint.clone().multiplyScalar(0.84)
+    part(w / 2, w, 0.05, h, 0.03, paint)
+    for (const d of [0.035, w - 0.035]) part(d, 0.07, 0.05, h, 0.058, rim)
+    for (const y of [0.05, h * 0.43, h - 0.02]) part(w / 2, w - 0.12, y, 0.07, 0.056, rim)
+    for (const y of [0.3, h - 0.26]) k.rod(on(-0.004, y, 0), on(-0.004, y + 0.12, 0), 0.024, iron, K.iron, 6)
+    for (const s of [-1, 1]) {
+      k.rod(on(w - 0.16, h * 0.5, s * 0.045), on(w - 0.05, h * 0.5, s * 0.045), 0.012, iron, K.iron, 5)
+      k.rod(on(w - 0.1, h * 0.5 - 0.06, s * 0.05), on(w - 0.1, h * 0.5 + 0.06, s * 0.05), 0.01, iron, K.iron, 5)
+      if (!grille) continue
+      // Scrolled ironwork over the upper panel of some shops.
+      const y0 = h * 0.43 + 0.07, y1 = h - 0.02, n = 3
+      for (let i = 1; i < n; i++) k.rod(on((w * i) / n, y0, s * 0.03), on((w * i) / n, y1, s * 0.03), 0.011, rim, K.enamel, 4)
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < 3; j++) {
+          const cx = (w * (i + 0.5)) / n, cy = mix(y0, y1, (j + 0.5) / 3), R = min(w / n, (y1 - y0) / 3) * 0.44
+          k.tube(
+            Array.from({ length: 9 }, (_, q) => [...on(cx + cos((q / 8) * TAU) * R, cy + sin((q / 8) * TAU) * R * 1.12, s * 0.032), 0.01]),
+            rim, K.enamel, 4
+          )
+        }
+    }
+  }
+  // Coiled wicker bell, as hung from the log posts.
+  bell(k, x, y, z, drop, size = 1) {
+    k.rod([x, y, z], [x, y - drop, z], 0.012, 0x8a6f48, K.cloth, 5)
+    const top = y - drop, rows = []
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14
+      rows.push([size * (0.045 + 0.205 * t ** 0.62 + (i % 2 ? 0.008 : -0.004)), -0.42 * t * size])
+    }
+    rows.push([0.236 * size, -0.42 * size], [0.05 * size, -0.03 * size])
+    k.lathe(x, top, z, rows.reverse(), 0xbd9161, K.weave, 16)
+    k.lathe(x, top, z, [[0.02, -0.01], [0.05, 0], [0.045, 0.05], [0.01, 0.07]], 0x9b7746, K.cloth, 8)
+    k.lathe(x, top - 0.31 * size, z, [[0.004, 0], [0.042, 0.035], [0.036, 0.09], [0.015, 0.13]], warm, K.glow, 8)
+    const p = V(x, top - 0.34 * size, z).applyMatrix4(k.at)
+    this.lamp(p.x, p.y, p.z)
+  }
+  // Free-standing log post. The beam points towards (tx, tz).
+  post(x, z, y, tx, tz) {
+    const log = logs[abs(Math.round(x * 7 + z * 3)) % 3],
+      k = this.k.frame(x, y, z, atan2(tx - x, tz - z))
+    k.tube([[0, -0.9, 0, 0.12], [0.015, 1, 0.01, 0.112], [-0.01, 2, -0.008, 0.106], [0, 3.02, 0, 0.1]], log, K.bark, 10)
+    k.rod([0, 2.98, -0.42], [0, 3.05, 1.16], 0.102, log, K.bark, 10, 0.092)
+    for (const [q, r] of [[-0.42, 0.1], [1.16, 0.091]])
+      k.rod([0, 2.98 + (q + 0.42) * 0.0443, q - 0.006], [0, 2.98 + (q + 0.42) * 0.0443, q + 0.006], r, 0xb98a5e, K.plaster, 10, 0.001)
+    k.rod([0, 2.18, 0.07], [0, 2.94, 0.76], 0.066, log, K.bark, 8)
+    // Rope wound around the beam where the lamp hangs.
+    k.rod([0, 3.035, 0.88], [0, 3.04, 0.97], 0.108, 0xc7b084, K.cloth, 10)
+    this.bell(k, 0, 2.95, 0.925, 0.22)
+    this.solids.disc(x, z, 0.13, y - 1, y + 3)
+  }
+  // Orange-brown slat fence with a round handrail around the tree square.
+  slats([ax, az], [bx, bz], y, h = 1) {
+    const L = hypot(bx - ax, bz - az)
+    if (L < 0.2) return
+    const k = this.k.frame((ax + bx) / 2, y, (az + bz) / 2, atan2(-(bz - az), bx - ax)),
+      bays = Math.ceil(L / 1.7),
+      n = Math.round(L / 0.135)
+    k.box(0, -0.5, 0, L + 0.1, 0.62, 0.3, stone[0], K.rubble, { s: ax })
+    for (let i = 0; i <= bays; i++) k.box((i / bays - 0.5) * L, 0, 0, 0.1, h + 0.02, 0.1, slat[1], K.wood)
+    for (let i = 0; i < n; i++) k.box(((i + 0.5) / n - 0.5) * L, 0.2, 0, 0.078, h - 0.27, 0.03, slat[i % 3], K.wood, { s: i * 0.31 })
+    for (const q of [0.24, h - 0.16]) k.box(0, q, 0.032, L, 0.07, 0.035, slat[1], K.wood)
+    k.rod([-L / 2 - 0.05, h + 0.04, 0], [L / 2 + 0.05, h + 0.04, 0], 0.058, slat[2], K.bark, 9)
+    this.solids.wall(ax, az, bx, bz, 0.2, y - 1, y + h + 0.05)
   }
   pendant(k, x, y, z, drop) {
     k.rod([x, y, z], [x, y - drop, z], 0.008, iron, K.iron, 4)
@@ -475,16 +541,28 @@ export class Market {
     this.lamp(p.x, p.y, p.z)
   }
   lantern(k, x, y, z) {
-    k.box(x, y, z, 0.15, 0.28, 0.15, warm, K.glow, {})
-    k.box(x, y + 0.28, z, 0.2, 0.05, 0.2, iron, K.iron, { skip: 'u' })
-    k.box(x, y - 0.04, z, 0.18, 0.04, 0.18, iron, K.iron)
-    for (const a of [-1, 1])
-      for (const b of [-1, 1]) k.box(x + a * 0.075, y, z + b * 0.075, 0.018, 0.28, 0.018, iron, K.iron)
-    k.box(x, y + 0.1, z - 0.11, 0.05, 0.05, 0.12, iron, K.iron)
+    // Black hurricane lantern on a curved arm and a wall plate.
+    const wall = z - 0.14, c = wall + 0.27
+    k.box(x, y - 0.06, wall + 0.015, 0.12, 0.5, 0.03, iron, K.iron)
+    k.tube([[x, y + 0.1, wall + 0.02, 0.016], [x, y + 0.3, wall + 0.06, 0.016], [x, y + 0.47, wall + 0.17, 0.015],
+      [x, y + 0.48, c - 0.01, 0.014], [x, y + 0.42, c, 0.012]], iron, K.iron, 6)
+    k.lathe(x, y, c, [[0.01, 0], [0.078, 0.004], [0.088, 0.03], [0.08, 0.065], [0.045, 0.08]], iron, K.iron, 10)
+    k.lathe(x, y + 0.08, c, [[0.04, 0], [0.062, 0.05], [0.058, 0.11], [0.036, 0.16]], warm, K.glow, 10)
+    k.lathe(x, y + 0.24, c, [[0.075, 0], [0.06, 0.03], [0.034, 0.05], [0.036, 0.1], [0.055, 0.105], [0.01, 0.14]], iron, K.iron, 10)
+    for (const e of [-1, 1])
+      k.tube([[x + e * 0.07, y + 0.05, c, 0.009], [x + e * 0.098, y + 0.14, c, 0.009], [x + e * 0.09, y + 0.25, c, 0.009],
+        [x + e * 0.03, y + 0.36, c, 0.009]], iron, K.iron, 5)
+    k.tube(Array.from({ length: 7 }, (_, i) => [x + cos((i / 6) * PI) * 0.05, y + 0.35 + sin((i / 6) * PI) * 0.075, c, 0.005]), iron, K.iron, 4)
   }
   planter(k, x, z, w) {
     const r = this.r
-    k.box(x, -0.05, z, w, 0.5, 0.42, stone[3], K.rubble, { skip: 'u' })
+    // Half-round trough against the wall with a rim of white pebbles.
+    const R = w * 0.5
+    k.lathe(x, -0.05, z, [[R * 0.98, 0], [R, 0.42], [R + 0.03, 0.44], [R + 0.03, 0.5], [R - 0.07, 0.5], [R - 0.08, 0.44], [0.001, 0.45]], stone[2], K.rubble, 16)
+    for (let i = 0; i <= 13; i++) {
+      const a = (i / 13) * PI
+      k.lathe(x + cos(a) * (R - 0.015), 0.44, z + sin(a) * (R - 0.015), [[0.034, 0], [0.036, 0.018], [0.001, 0.04]], i % 3 ? 0xe4ddcf : 0xc9c0b0, K.plaster, 6)
+    }
     for (let i = 0; i < 16; i++) {
       const a = r() * TAU,
         q = r() * w * 0.42,
@@ -650,7 +728,7 @@ export class Market {
           dz = z - b.z
         return abs(c * dx - s * dz) < b.w / 2 + 0.05 && abs(s * dx + c * dz) < b.d / 2 + 0.3
       })
-    const trace = (points, y, skip) => {
+    const trace = (points, y, skip, into) => {
       let from = null,
         last = null
       for (const p of points) {
@@ -660,7 +738,16 @@ export class Market {
           last = p
         }
         if ((!ok || p === points.at(-1)) && from) {
-          if (hypot(last[0] - from[0], last[1] - from[1]) > 0.5) this.rail(from, last, y)
+          const L = hypot(last[0] - from[0], last[1] - from[1])
+          if (L > 0.5) this.rail(from, last, y)
+          // Lamp posts stand in the parapet, off the walkway.
+          if (into && L > 1.9)
+            for (let i = 0, n = Math.max(1, floor(L / 6)); i < n; i++) {
+              const t = (i + 0.5) / n, x = mix(from[0], last[0], t), z = mix(from[1], last[1], t)
+              if ((this.posts ??= []).some((p) => hypot(p[0] - x, p[1] - z) < 3.6)) continue
+              this.posts.push([x, z])
+              this.post(x, z, y, x + into[0], z + into[1])
+            }
           from = null
         }
       }
@@ -678,7 +765,8 @@ export class Market {
             z = a[1] + dz * t + dx * s * o
           pts.push([x, z])
         }
-        if (pts.length) trace(pts, l.y, l)
+        // The gate forecourt and its forks keep their own lamps.
+        if (pts.length) trace(pts, l.y, l, l.fork || l === plan.lanes[0] ? null : [dz * s, -dx * s])
       }
     }
     for (const s of plan.squares) {
@@ -693,7 +781,7 @@ export class Market {
         last = null
       const flush = () => {
         if (from && hypot(last[0] - from[0], last[1] - from[1]) > 0.35)
-          s.name === 'lookout' ? this.fence(from, last, s.y) : this.rail(from, last, s.y)
+          s.name === 'lookout' ? this.fence(from, last, s.y) : this.slats(from, last, s.y)
         from = null
       }
       pts.forEach((p, i) => {
@@ -761,11 +849,23 @@ export class Market {
     gateStair(this)
   }
   bench(k, x, z, yaw, w = 1.7) {
-    k.box(x, 0.4, z, w, 0.07, 0.44, woods[2], K.wood, { yaw, skip: 'u' })
-    for (const e of [-1, 1])
-      k.box(x + cos(yaw) * e * w * 0.38, 0, z - sin(yaw) * e * w * 0.38, 0.3, 0.4, 0.36, stone[1], K.rubble, {
-        yaw,
-      })
+    // Slatted seat between two folding hexagonal side frames. The back is
+    // on the local -z side.
+    const c = cos(yaw), s = sin(yaw), at = (u, y, v) => [x + c * u + s * v, y, z - s * u + c * v]
+    for (let i = 0; i < 5; i++) {
+      const [X, , Z] = at(0, 0, -0.17 + i * 0.095)
+      k.box(X, 0.43, Z, w, 0.028, 0.08, slat[i % 3], K.wood, { yaw, skip: 'u', s: i })
+    }
+    for (let i = 0; i < 4; i++) {
+      const [X, , Z] = at(0, 0, -0.25 - i * 0.035)
+      k.box(X, 0.52 + i * 0.105, Z, w, 0.082, 0.026, slat[(i + 1) % 3], K.wood, { yaw, skip: 'u', s: i * 2 })
+    }
+    for (const e of [-1, 1]) {
+      const u = e * (w / 2 - 0.1)
+      for (const [a, b] of [[[0.24, 0.42], [0.31, 0.22]], [[0.31, 0.22], [0.2, 0]], [[-0.2, 0.42], [-0.3, 0.22]], [[-0.3, 0.22], [-0.2, 0]],
+        [[0.2, 0.02], [-0.2, 0.02]], [[-0.27, 0.41], [0.25, 0.41]], [[-0.21, 0.3], [-0.39, 0.95]]])
+        k.rod(at(u, a[1], a[0]), at(u, b[1], b[0]), 0.026, slat[1], K.wood, 4)
+    }
     const p = V(x, 0, z).applyMatrix4(k.at)
     this.solids.box(p.x, p.z, w / 2, 0.24, k.yaw + yaw, p.y - 0.5, p.y + 0.47)
   }
@@ -855,7 +955,8 @@ export class Market {
     const k=this.k, cream=C(0xe9dac0), steel=C(0x404344)
     const b=plan.shops.find(b=>b.lane===4)
     if (b) {
-      const terra=C(0xb7877b), lip=C(0xede3d5)
+      // Terracotta render over a slate ground floor, as in the clips.
+      const terra=C(0xb87353), lip=C(0xede3d5)
       k.frame(b.x+.95,A,b.z,b.yaw)
       k.box(0,3.56,0,6.4,.54,4.7,stone[1],K.plaster)
       for(let i=0;i<2;i++) {
@@ -872,13 +973,59 @@ export class Market {
             k.box(x,y+.18,2.52,.85,.44,.43,cream,K.plaster)
             for(let j=0;j<6;j++) k.box(x,y+.24+.05*j,2.74,.69,.024,.02,steel,K.iron)
           }
+          // Painted grilles over the lower windows.
+          if(!i) for(let j=0;j<7;j++) k.box(x-.48+j*.16,y+.78,2.5,.018,1.45,.018,lip,K.iron)
+          // Plainer openings towards the valley.
+          if(x) this.casement(k,x*.8,y+.86,-2.32,PI,1.02,1.32,lip)
         }
+        for (const e of [-1,1]) for(const q of [-1.05,1.05]) this.casement(k,e*3.16,y+.86,q,e*PI/2,.92,1.32,lip)
       }
       k.box(0,10.17,0,6.54,.19,4.94,lip,K.plaster)
       k.box(0,10.36,2.3,6.32,.59,.15,terra,K.plaster)
       k.lathe(2.18,10.36,-.67,[[.7,0],[.76,.13],[.76,1.16],[.42,1.35],[.001,1.35]],cream,K.plaster,18)
       k.frame(0,A,0)
     }
+    // Slat benches face the fig from the valley side of the square.
+    k.frame(0,A,0)
+    this.bench(k,3.24,77.36,-.764,1.6)
+    this.bench(k,-4.53,77.35,.52,1.6)
+    this.pergola(plan.lanes[9])
+  }
+  casement(k,x,y,z,yaw,w,h,lip) {
+    const c=cos(yaw), s=sin(yaw)
+    const part=(u,v,out,a,b,d,paint,kind)=>k.box(x+c*u+s*out,y+v,z-s*u+c*out,a,b,d,paint,kind,{yaw})
+    part(0,-.07,.02,w+.22,h+.16,.07,lip,K.plaster)
+    part(0,0,.035,w,h,.06,C(0x26353a),K.iron)
+    part(0,0,.07,.05,h,.03,lip,K.iron)
+    part(0,h*.62,.07,w,.045,.03,lip,K.iron)
+    part(0,-.1,.1,w+.3,.07,.22,lip,K.plaster)
+  }
+  // Log pergola with cloth strips over the walk to the lookout. Its posts
+  // share the line of the parapets.
+  pergola(l) {
+    const [a,b]=l.pts, L=hypot(b[0]-a[0],b[1]-a[1]), o=l.w/2+.34, end=4.75
+    const k=this.k.frame(a[0],l.y,a[1],atan2(b[0]-a[0],b[1]-a[1]))
+    for(const t of [.35,2.5,end]) {
+      for(const e of [-1,1]) {
+        k.tube([[e*o,-.9,t,.12],[e*o,1.4,t,.112],[e*o,2.96,t,.1]],logs[1],K.bark,9)
+        k.rod([e*o,2.3,t],[e*(o-.62),2.93,t],.055,logs[2],K.bark,7)
+        const p=V(e*o,0,t).applyMatrix4(k.at)
+        this.solids.disc(p.x,p.z,.13,l.y-1,l.y+3)
+      }
+      k.rod([-o-.4,3.03,t],[o+.4,3.03,t],.095,logs[0],K.bark,9)
+    }
+    for(const e of [-1,0,1]) k.rod([e*o,3.19,-.15],[e*o,3.19,end+.45],.075,logs[2],K.bark,8)
+    for(let i=0;i<=11;i++) k.rod([-o-.35,3.3,.02+i*.44],[o+.35,3.3,.05+i*.44],.036,logs[i%3],K.bark,6)
+    // Loose cotton strips woven over every second batten.
+    for(let i=0;i<5;i++) {
+      const x0=-o+.18+i*.64, x1=x0+.4
+      for(let j=0;j<11;j++) {
+        const y0=j%2?3.255:3.35, y1=j%2?3.35:3.255
+        k.quad([x0,y0,.03+j*.44],[x1,y0,.03+j*.44],[x1,y1,.47+j*.44],[x0,y1,.47+j*.44],i%2?0xe6d9bd:0xcdb58c,K.cloth)
+      }
+    }
+    this.bell(k,0,3,.35+1.07,.26)
+    this.bell(k,0,3,2.5+1.12,.26)
   }
   cart(x, y, z, yaw) {
     const k = this.k.frame(x, y, z, yaw),
