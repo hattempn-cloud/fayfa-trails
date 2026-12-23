@@ -103,40 +103,74 @@ export function entryWalls(m,k,r) {
     k.lathe(e*1.54,2.525,-1.17,[[.154,.01],[.18,.048],[.154,.194],[.084,.305],[.051,.347],[.01,.387]],0xaa7443,K.weave,18)
     for(let j=0;j<4;j++)k.lathe(e*1.54,2.548+j*.044,-1.17,[[.172-j*.005,0],[.172-j*.005,.011]],0x805232,K.wood,18)
     m.lamp(...lightLocation(e*1.54,2.55,-1.17))
-    if(e>0) {
-      k.box(4.971,3.274,-3.03,4.812,2.854,4.35,0x847362,K.rubble)
-      k.box(4.966,6.073,-3.062,5.026,.156,4.44,0x635a53,K.rubble)
-      frame(2.554,-3,-PI/2)
-      for(const x of [-1,1])opening(x,4.02,.04,.8,1.34)
-      frame()
-    }
     k.box(X,.155,-1.467,.163,.116,.226,0x36322e,K.iron)
     k.box(X*.958,.167,-1.467,.032,.081,.202,0xedc47b,K.glow)
   }
-  // Opposite the side door sits a low wooden seat.
-  k.box(-3.276,-.065,-5.441,1.372,.118,.654,0x746f64,K.rubble)
-  k.box(-3.281,.427,-5.397,1.247,.092,.502,0x71452a,K.wood)
-  for(const x of [-3.76,-2.8])k.box(x,.037,-5.417,.089,.409,.399,mocha,K.wood)
-  solid(-3.281,-5.397,1.247,.51,.02,.519)
-  // Storefront on the bright side of the fork.
-  frame(4.798,-7.09,-PI/2)
-  k.quad([-1.78,2.927,.101],[1.78,2.927,.101],[1.78,3.17,.101],[-1.78,3.17,.101],ivory,K.frieze,[[0,0],[3.56,0],[3.56,1],[0,1]])
-  k.box(-1.25,1.062,.038,.461,.781,.162,0xd3cdbd,K.iron)
-  for(let i=0;i<5;i++)k.box(-1.25,1.213+i*.047,.132,.338,.014,.026,0x464441,K.iron)
-  k.rod([-1.33,2.82,-.154],[-1.33,2.87,.97],.066,mocha,K.bark)
-  k.rod([-1.33,2.18,.035],[-1.33,2.852,.64],.038,mocha,K.bark)
-  m.pendant(k,-1.33,2.85,.85,.24)
-  k.lathe(-1.33,2.183,.85,[[.21,0],[.212,.041],[.179,.231],[.085,.394],[.016,.438]],0xb98859,K.weave,20)
-  k.box(-1.25,.16,.052,.252,.114,.071,0x493d33,K.iron)
-  k.box(-1.25,.18,.094,.19,.058,.018,0xf3bf71,K.glow)
+  // Low slatted seat on the left. Keep the doorway and the dark
+  // passage behind it clear. The row opposite is in entryRow.mjs.
+  frame(-2.212,-1.77,PI/2)
+  for(let i=-2;i<=2;i++) k.box(0,.425,i*.085,1.28,.053,.076,0x905a32,K.wood)
+  for(const x of [-.503,.503]){
+    k.box(x,.024,0,.074,.402,.386,mocha,K.wood)
+    k.box(x,0,-.197,.072,.885,.067,mocha,K.wood)
+  }
+  for(let i=0;i<3;i++) k.box(0,.55+.126*i,-.192,1.28,.102,.04,0x885630,K.wood)
+  solid(-2.212,-1.77,.474,1.28,.02,.874)
   frame()
+  // Keep the secondary route as a shaded side door, well behind the
+  // first closed shop. The main line is visible past this opening.
+  k.box(5.65,2.39,-14.915,2.10,1.21,2.48,0x837670,K.rubble)
+  k.box(4.661,2.29,-14.92,.31,.183,2.68,mocha,K.bark)
+  for(const v of [-13.76,-16.008]){
+    k.box(4.772,-.14,v,.23,2.55,.212,0x6a4934,K.bark)
+    solid(4.772,v,.23,.212,-.14,2.41)
+  }
+  // Folding metal leaves in the return stay inside the recess.
+  for(const side of [-1,1]){
+    const z=-14.89+side*.955
+    k.box(5.123,.005,z,.784,2.23,.057,0x81492d,K.goods)
+    for(const h of [.137,.947,2.1])k.box(5.123,h,z-side*.03,.776,.046,.035,0x623b29,K.iron)
+    for(const x of [4.774,5.472])k.box(x,.034,z-side*.041,.042,2.169,.032,0x583629,K.iron)
+    solid(5.123,z,.79,.096,.005,2.23)
+  }
+  k.box(4.741,3.56,-14.92,.33,.094,2.58,0x877b6d,K.rubble)
+  k.box(5.94,-.4,-10.906,1.88,3.89,5.6,0x76685c,K.rubble)
+  k.box(5.61,-.58,-14.84,3.16,.578,2.8,0x908986,K.flags)
+  solid(5.61,-14.84,3.16,2.8,-.58,-.002)
   // A continuous foundation prevents small ground gaps where the two
   // rows of shops step away from the central building.
-  for(const [u,v,w,d] of [[0,-5.08,5.2,8.03],[.062,-7.36,9.536,4.39],[-1.101,-10.513,10.35,2.38],[2.94,-11.71,4.25,3.08]]){
+  for(const [u,v,w,d] of [[1.14,-5.08,7.5,8.03],[.155,-7.36,9.55,4.39],[-.661,-10.513,11.17,2.38],[2.75,-12.24,4.5,4.15],[.242,-11.62,3.63,2.12]]){
     k.box(u,-1.46,v,w,1.46,d,0x79736e,K.rubble,{skip:'t'})
     k.box(u,-.147,v,w,.151,d,0x999896,K.flags)
     solid(u,v,w,d,-.62,.004)
   }
+  // The salmon upper floors mark the square from the approach. The
+  // footprint below is the existing pair of shops at the end of the row.
+  frame(4.54,-35.35,.105)
+  const salmon=0xc57c5d, chalk=0xf1e1ce
+  k.box(0,3.38,0,6.32,.55,7.15,0x776954,K.rubble,{skip:'u'})
+  k.box(0,3.87,0,6.32,9.92,7.15,salmon,K.plaster)
+  for(let i=0;i<4;i++){
+    const h=3.84+i*3.12
+    k.box(0,h,0,6.47,.132,7.29,chalk,K.plaster)
+    if(i===3) break
+    for(const x of (i===1?[-2.22,1.05]:[-2.22,.08,2.15]))opening(x,h+.78,3.61,.746,1.13)
+  }
+  k.box(0,13.78,0,6.47,.12,7.31,0xc6ad94,K.plaster)
+  k.box(-3.156,3.91,3.575,.169,9.97,.142,chalk,K.plaster)
+  k.rod([2.79,3.42,3.66],[2.79,13.88,3.66],.044,0x94826a,K.iron,8)
+  frame(4.54,-35.35,.105-PI/2)
+  for(let i=0;i<3;i++) {
+    const h=3.84+i*3.12
+    for(const x of [-2.08,1.39])opening(x,h+.78,3.18,.886,1.295)
+    if(i===2)continue
+    const u=i?-.92:2.54
+    k.box(u,h+.98,3.33,.8,.536,.38,0xddcdb2,K.plaster)
+    for(let j=0;j<8;j++) k.box(u,h+1.07+j*.043,3.528,.62,.022,.027,0x45443d,K.iron)
+    k.tube([[u-.37,h+1.12,3.34,.021],[u-.57,h+.91,3.31,.022],
+      [u-.61,h+.58,3.25,.022],[u-.35,h+.34,3.22,.021],[u+.31,h+.22,3.2,.021]],charcoal,K.iron)
+  }
+  k.frame()
   function lightLocation(u,y,v){const [x,z]=gatePoint(u,v);return [x,A+y,z]}
 }
 

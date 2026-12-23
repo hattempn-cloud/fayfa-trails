@@ -43,7 +43,7 @@ function follow(points) {
 for (const [name, branch, destination] of [
   ['shaded left', leftFork.slice(0,-1),leftFork.at(-1)],
   ['main right', rightFork, plan.lanes[1].pts[1]],
-  ['right to the return stairs', rightFork.slice(0,4), plan.lanes[13].pts[0]],
+  ['right to the return stairs', [...rightFork,plan.lanes[13].pts[1]], plan.lanes[13].pts[0]],
 ]) {
   test(name + ' market fork reaches its adjoining alley and returns through the gate', () => {
     const outward = [gatePoint(0, 1), ...branch, destination]
@@ -100,6 +100,22 @@ test('sixteen real risers ascend beside the entrance shop and return to the fore
     assert.ok(distance()<.07)
     assert.ok(Math.abs(w.p.y-height)<.045)
   }
+})
+
+test('the right-hand shop row leads into the main lane without a steep slope or sharp turn',()=>{
+  const line=[gatePoint(0,0),...rightFork,...[1,2,3].map(i=>plan.lanes[i].pts[1])]
+  let direction
+  for(let i=1;i<line.length;i++){
+    const [x,z]=line[i-1], dx=line[i][0]-x,dz=line[i][1]-z
+    const a=Math.atan2(dx,dz)
+    if(direction!=null)assert.ok(Math.acos(Math.cos(a-direction)) < Math.PI*32/180)
+    direction=a
+    for(let j=0;j<=20;j++){
+      const t=j/20
+      assert.ok(Math.abs(ground.height(x+t*dx,z+t*dz)-A)<.08, [i,j,x,z,ground.height(x+t*dx,z+t*dz)-A].join())
+    }
+  }
+  follow([...line,...line.slice(0,-1).reverse()])
 })
 
 test('entrance geometry and surface attributes stay finite',()=>{

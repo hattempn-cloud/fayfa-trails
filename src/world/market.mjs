@@ -21,9 +21,11 @@ import { Kit, K, kitMaterial } from './kit.mjs'
 import { unfinished } from './unfinished.mjs'
 import { plantFig } from './fig.mjs'
 import { gateApron } from './gateApron.mjs'
+import { entryStalls, paintStalls } from './entryStalls.mjs'
+import { entryRow, paintRow } from './entryRow.mjs'
 import { gateStair } from './gateStair.mjs'
-import { entryPassage } from './entryPassage.mjs'
-import { basaltGate, paintPlaque } from './basaltGate.mjs'
+import { entryPassage, paintCentralShop } from './entryPassage.mjs'
+import { basaltGate, paintPlaque, SIGN_HEIGHT as ROWS } from './basaltGate.mjs'
 import { courtyard } from './courtyard.mjs'
 import { plan, stairSteps, tree, TREAD, A, B, C_, inPoly } from './bazaarPlan.mjs'
 const stone = [0xa3978a, 0x948a7f, 0xb0a28f, 0x9d8f7c, 0x8a827a].map((c) => C(c)),
@@ -38,19 +40,19 @@ const stone = [0xa3978a, 0x948a7f, 0xb0a28f, 0x9d8f7c, 0x8a827a].map((c) => C(c)
   iron = C(0x191a1c),
   warm = C(1, 0.55, 0.2)
 const wares = [
-  { ar: 'قهوة وهيل', en: 'COFFEE & CARDAMOM', kind: 'pots' },
-  { ar: 'سلال وفخار', en: 'BASKETS & POTTERY', kind: 'baskets' },
-  { ar: 'عسل وسمن', en: 'HONEY & GHEE', kind: 'jars' },
-  { ar: 'ريحان وكاذي', en: 'BASIL & PANDANUS', kind: 'herbs' },
-  { ar: 'حبوب وبهارات', en: 'GRAIN & SPICES', kind: 'sacks' },
-  { ar: 'نسيج وتراث', en: 'WEAVING', kind: 'cloth' },
-  { ar: 'تالقة', en: 'TALQAH', kind: 'pots' },
-  { ar: 'حرف يدوية', en: 'HANDICRAFT', kind: 'baskets' },
+  { ar: 'Ù‚Ù‡ÙˆØ© ÙˆÙ‡ÙŠÙ„', en: 'COFFEE & CARDAMOM', kind: 'pots' },
+  { ar: 'Ø³Ù„Ø§Ù„ ÙˆÙØ®Ø§Ø±', en: 'BASKETS & POTTERY', kind: 'baskets' },
+  { ar: 'Ø¹Ø³Ù„ ÙˆØ³Ù…Ù†', en: 'HONEY & GHEE', kind: 'jars' },
+  { ar: 'Ø±ÙŠØ­Ø§Ù† ÙˆÙƒØ§Ø°ÙŠ', en: 'BASIL & PANDANUS', kind: 'herbs' },
+  { ar: 'Ø­Ø¨ÙˆØ¨ ÙˆØ¨Ù‡Ø§Ø±Ø§Øª', en: 'GRAIN & SPICES', kind: 'sacks' },
+  { ar: 'Ù†Ø³ÙŠØ¬ ÙˆØªØ±Ø§Ø«', en: 'WEAVING', kind: 'cloth' },
+  { ar: 'ØªØ§Ù„Ù‚Ø©', en: 'TALQAH', kind: 'pots' },
+  { ar: 'Ø­Ø±Ù ÙŠØ¯ÙˆÙŠØ©', en: 'HANDICRAFT', kind: 'baskets' },
 ]
 // Generic signs written for this project. They name goods, not real shops.
 function signSheet() {
   const t = new T.CanvasTexture(
-    makeCanvas(1024, 1664, (g, w) => {
+    makeCanvas(1024, ROWS, (g, w) => {
       g.fillStyle = '#241a12'
       g.fillRect(0, 0, w, 1024)
       g.textAlign = 'center'
@@ -78,6 +80,15 @@ function signSheet() {
         g.fillText(s.en, w * 0.25, y + 66)
       })
       paintPlaque(g)
+      for (const [top,paint] of [[1664,paintCentralShop],[2176,paintRow],[2688,paintStalls]]) {
+        g.save()
+        g.translate(0,top)
+        g.beginPath()
+        g.rect(0,0,1024,512)
+        g.clip()
+        paint(g)
+        g.restore()
+      }
     })
   )
   t.colorSpace = T.SRGBColorSpace
@@ -85,7 +96,7 @@ function signSheet() {
   t.flipY = false
   return t
 }
-const ROWS = 1664
+
 const signUv = (y, h) => [
   [0, (y + h) / ROWS],
   [1, (y + h) / ROWS],
@@ -286,23 +297,24 @@ export class Market {
     this.solids.wall(ax, az, bx, bz, 0.2, y - 1, y + h + 0.05)
   }
   shop(b, id) {
-    if (b.entry) return // The shop facing the gate uses its own measured frame.
+    if (b.entry) return // The shop facing the gate has separate detailing.
     const r = this.r,
       k = this.k.frame(b.x, b.y, b.z, b.yaw)
     const w = b.w,
       d = b.d,
       f = d / 2
-    const tall = r() < 0.34 && b.lane !== 20 && b.lane !== 4 ? 1 : 0,
+    const main = b.lane <= 3
+    const tall = r() < 0.34 && b.lane !== 20 && b.lane !== 4 && !main ? 1 : 0,
       h = 3.25 + r() * 0.5,
       // Every front in the visitor clips is split slate. The draw stays, so
       // the rest of the seeded street does not change.
       finish = r() < 2 ? K.rubble : K.mud,
       body = stone[floor(r() * 3)].clone().multiplyScalar(0.86 + r() * 0.24),
       wood = woods[floor(r() * 4)]
-    if(b.lane===0) body.copy(C(b.side===1?0x665c51:0x726760))
-    const ow = clamp(w * (0.36 + r() * 0.12), 1.5, 2.2),
+    if(main) body.copy(C([0x807873,0x8d8176,0x857464,0x897864][id%4]))
+    const doorRatio = .36 + r() * .12, ow = main ? 1.7 : clamp(w * doorRatio,1.5,2.2),
       oh = 2.25,
-      ox = (r() - 0.5) * (w - ow - 1.3),
+      ox = (r() - 0.5) * (main ? 0 : w - ow - 1.3),
       deep = 1.9
     const c = cos(b.yaw),
       s = sin(b.yaw),
@@ -325,7 +337,7 @@ export class Market {
     })
     // Continue the same floor to the lane or the actual edge of the plaza.
     // The three probes include both jambs on oblique and polygonal frontages.
-    const lane = plan.lanes[b.lane]
+    const lane = b.lane===20 ? null : plan.lanes[b.lane]
     const square = plan.squares.find((q) => q.name === 'square')
     const onPath = (x, z) => {
       if (!lane) return inPoly(x, z, square.poly)
@@ -363,6 +375,35 @@ export class Market {
     const paint = doors[id % 4], log = logs[id % 3]
     k.rod([ox - ow / 2 - 0.34, oh + 0.09, f + 0.06], [ox + ow / 2 + 0.3, oh + 0.11, f + 0.05], 0.115, log, K.bark, 9, 0.1)
     for (const e of [-1, 1]) {
+      if (main) {
+        k.box(ox + e * (ow / 2 + 0.05), 0, f + 0.03, 0.13, oh, 0.16, wood, K.wood)
+        const leaf = ow / 2 - 0.04,
+          a = .032+.043*r()
+        k.box(
+          ox + e * (ow / 2 + 0.06 + (leaf / 2) * cos(a)),
+          0.05,
+          f + 0.1 + (leaf / 2) * sin(a),
+          leaf,
+          oh - 0.12,
+          0.055,
+          [0x936244,0x774129,0x985e3a,0x9b6338,0x78452f][id%5],
+          K.goods,
+          { yaw: -e * a }
+        )
+        // Plain russet metal folding panels and small, weathered hinge pins.
+        const u=ox+e*(ow/2+.06+(leaf/2)*cos(a)), v=f+.1+leaf/2*sin(a)
+        const panel=(dx,y,h,w,t,z0,color,kind=K.iron)=>k.box(u+dx*cos(a)-e*z0*sin(a),y,
+          v+e*dx*sin(a)+z0*cos(a),w,h,t,color,kind,{yaw:-e*a})
+        for(const side of [-1,1]) panel(side*(leaf/2-.02),.05,oh-.12,.036,.026,.028,0x784425)
+        for(const level of [.064,2.127])panel(0,level,.032,leaf,.03,.031,0x76482d)
+        for(const y of [.27,1.123,1.956]){
+          panel(-e*.39,y,.088,.036,.052,.04,0x382b25)
+          panel(-e*.345,y+.017,.042,.11,.018,.036,0x704122)
+        }
+        panel(e*.322,.97,.122,.044,.033,.052,0x523624)
+        panel(e*.268,1.039,.024,.13,.034,.081,0x362422)
+        continue
+      }
       k.box(ox + e * (ow / 2 + 0.03), 0, f + 0.02, 0.09, oh, 0.13, paint, K.enamel)
       this.leaf(k, ox + e * (ow / 2 + 0.06), f + 0.1, e, 0.28 + r() * 0.5, ow / 2 - 0.04, oh - 0.12, paint, id % 3 === 0)
     }
@@ -371,25 +412,24 @@ export class Market {
     // Leave the first four shops clear of generic awnings and flags.
     if (b.lane===0) {
       k.box(0,h,0,w,.19,d,0x696255,K.rubble)
-      k.box(0,oh+.14,f+.04,ow+.8,.12,.2,0x493126,K.wood)
-      k.box(0,oh+.28,f+.04,ow+.62,.05,.14,0xb9a47d,K.plaster)
+      if(b.side<0)k.box(0,oh+.14,f+.04,ow+.8,.12,.2,0x493126,K.bark)
       this.hooks ??= []
       return
     }
     // Row of protruding beams, coping and frieze.
-    const beams = floor(w / 0.75)
+    const beams = main && id%3 ? 0 : floor(w / 0.75)
     for (let i = 0; i < beams; i++) {
       const x = l0 + (w * (i + 0.5)) / beams
       k.rod([x, h - 0.42, f - 0.2], [x, h - 0.44, f + 0.3 + r() * 0.1], 0.07, 0x3b2a20, K.bark, 7)
     }
     const band = r() < 0.6
     k.box(0, h, 0, w + 0.06, 0.34, d + 0.06, band ? stone[2] : body, band ? K.plaster : finish)
-    if (band)
+    if (band || main)
       k.quad(
         [l0, h + 0.02, f + 0.045],
         [r1, h + 0.02, f + 0.045],
-        [r1, h + 0.32, f + 0.045],
-        [l0, h + 0.32, f + 0.045],
+        [r1, h + 0.173, f + 0.045],
+        [l0, h + 0.173, f + 0.045],
         stone[0],
         K.frieze,
         [
@@ -429,6 +469,7 @@ export class Market {
     const side = r1 - r0 > l1 - l0 ? (r0 + r1) / 2 + 0.05 : (l0 + l1) / 2 - 0.05,
       y = 2.95,
       reach = 0.95
+    if([4,6,8,11,14].includes(id)) return
     k.rod([side, -0.05, f + 0.05], [side + 0.02, y + 0.02, f + 0.05], 0.1, log, K.bark, 9, 0.088)
     k.rod([side, y, f - 0.12], [side, y + 0.05, f + reach + 0.1], 0.092, log, K.bark, 9, 0.084)
     k.rod([side, y - 0.72, f + 0.08], [side, y - 0.02, f + reach * 0.66], 0.055, log, K.bark, 7)
@@ -439,7 +480,7 @@ export class Market {
     // Wall lantern on the other pier, sign over the door.
     const other = side > 0 ? (l0 + l1) / 2 : (r0 + r1) / 2
     if (abs(other) < w / 2 - 0.15) this.lantern(k, other, 2.05, f + 0.14)
-    if (r() < 0.72) {
+    if (r() < 0.72 && !main) {
       const sw = min(2.3, ow + 0.7),
         sy = oh + 0.28
       k.box(ox, sy - 0.02, f + 0.05, sw + 0.08, sw / 8 + 0.04, 0.07, wood, K.wood)
@@ -453,7 +494,7 @@ export class Market {
         signUv(wares.indexOf(ware) * 128, 128)
       )
     }
-    if (r() < 0.5) this.planter(k, side > 0 ? l0 + 0.55 : r1 - 0.55, f + 0.16, 0.72)
+    if (r() < 0.5 && !main) this.planter(k, side > 0 ? l0 + 0.55 : r1 - 0.55, f + 0.16, 0.72)
   }
   // One painted metal door leaf, hinged at x, z and turned away from the wall.
   leaf(k, x, z, e, a, w, h, paint, grille) {
@@ -701,7 +742,7 @@ export class Market {
     })
     // Close the gaps between the shops with low garden walls.
     const clear = (x, z, skip) => {
-      if (x>30 && x<46 && z>78 && z<91) return false
+      if (x>6 && x<46 && z>76.6 && z<91) return false
       if (thresholds.some((a) => onFloor(a, x, z, 0.28, 0.62))) return false
       if (skip && plan.squares.some((q) => inPoly(x, z, q.poly))) return false
       for (const l of plan.lanes) {
@@ -844,7 +885,9 @@ export class Market {
   }
   gate() {
     gateApron(this)
-    entryPassage(this)
+    entryPassage(this,signUv)
+    entryRow(this,signUv)
+    entryStalls(this,signUv)
     basaltGate(this)
     gateStair(this)
   }
@@ -955,8 +998,7 @@ export class Market {
     const k=this.k, cream=C(0xe9dac0), steel=C(0x404344)
     const b=plan.shops.find(b=>b.lane===4)
     if (b) {
-      // Terracotta render over a slate ground floor, as in the clips.
-      const terra=C(0xb87353), lip=C(0xede3d5)
+      const terra=C(0xc27756), lip=C(0xede3d5)
       k.frame(b.x+.95,A,b.z,b.yaw)
       k.box(0,3.56,0,6.4,.54,4.7,stone[1],K.plaster)
       for(let i=0;i<2;i++) {
@@ -1103,7 +1145,7 @@ export class Market {
     }
     // Anchor every span to actual masonry instead of estimating rooflines.
     for (const [i,l] of plan.lanes.entries()) {
-      if(i===0)continue
+      if(i===0 || i===1)continue
       const fronts=this.hooks.filter(h=>h.b.lane===i)
       if (!fronts.some(h=>h.b.side===-1) || !fronts.some(h=>h.b.side===1)) continue
       for(const {p} of fronts) k.rod([p[0],p[1]-.52,p[2]],[p[0],p[1]+.08,p[2]],.027,iron,K.iron)

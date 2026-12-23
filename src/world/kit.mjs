@@ -73,7 +73,7 @@ const color = `
   vec4 z=texture2D(uNoise,vW.xz*.12);
   vec3 slabN=texture2D(uSouqPaveN,q).rgb;
   vec3 dye=mix(vec3(1.02,.99,.93),vec3(1.17,1.05,.89),z.a);
-  tone=texture2D(uSouqPave,q).rgb*mix(vec3(dot(tone,vec3(.3,.59,.11))),tone,.6)*4.5*dye*(.7+.56*z.r);
+  tone=texture2D(uSouqPave,q).rgb*mix(vec3(dot(tone,vec3(.3,.59,.11))),tone,.6)*3.95*dye*(.7+.56*z.r);
   tone*=mix(1.,.59,uRain);
   bumps=(slabN.xy*2.-1.)*1.25;
   dent=slabN.z;
@@ -97,9 +97,12 @@ const color = `
  else if(kind<10.5){vec4 s=texture2D(uSigns,st);tone=s.rgb;}
  else if(kind<11.5){
   // Open basket weave around a warm lamp.
-  vec2 q=st*vec2(150.796,150.);float h=.5+.5*sin(q.x)*sin(q.y);
-  h=mix(h,.5,smoothstep(.7,2.4,fwidth(q.y)));
-  tone*=.5+.68*h;emit=tone*(1.12-h)*(uNight*1.5+uDusk*.6)*(.55+.45*smoothstep(-.02,-.4,st.y));
+  vec2 q=st*vec2(100.531,141.);
+  float strands=sin(q.x+q.y)*sin(q.x-q.y);
+  float h=mix(.59,smoothstep(-.48,.53,strands),1.-smoothstep(.8,2.9,length(fwidth(q))));
+  bumps=.24*vec2(sin(2.*q.x),-sin(2.*q.y));
+  tone*=.31+.83*h;
+  emit=vec3(1.,.57,.19)*(1.-h)*(uNight*1.93+uDusk*.63+.022);
  }else if(kind<12.5){tone*=.6+.8*a1.r;}
  else if(kind<13.5){
   vec2 uv=st*vec2(1.75,.22)+.04*a1.rg;
@@ -134,7 +137,7 @@ const color = `
  // Ambient visibility around the two basalt plinths, in the shop recess
  // and under the upper house. This survives the mobile no-SSAO preset.
  vec2 delta=vW.xz-vec2(42.72113,85.14912);
- if(abs(delta.x)<16. && abs(delta.y)<13.){
+ if(abs(delta.x)<42. && abs(delta.y)<14.){
    vec2 p=mat2(.16725,.98591,-.98591,.16725)*delta;
    float h=vW.y-1619.3;
    float shaft=length(vec2(abs(p.x)-2.06,p.y));
@@ -142,6 +145,23 @@ const color = `
    float shop=smoothstep(7.76,9.75,-p.y)*(1.-smoothstep(1.04,1.82,abs(p.x)))*(1.-smoothstep(2.54,3.08,h));
    float shelter=smoothstep(7.65,9.14,-p.y)*(1.-smoothstep(-3.4,-2.72,p.x))*(1.-smoothstep(2.52,2.85,h));
    tone*=1.-.58*shop-.55*shelter;
+   float depth=-p.y;
+   float deepShade=smoothstep(7.43,11.25,depth)*(1.-smoothstep(11.85,12.3,depth));
+   float gallery=(1.-smoothstep(-3.32,-2.92,p.x))*(1.-smoothstep(2.16,2.85,h));
+   tone*=1.-.87*deepShade*gallery;
+   if(h<2.91 && depth>1.){
+     float wall=depth<5.1?-2.56:depth<9.42?-4.59:2.56-.151*depth;
+     float rightWall=4.85-max(depth-15.,0.)*.147;
+     float d=min(abs(p.x-wall),abs(p.x-rightWall));
+     float mask=smoothstep(1.12,1.7,depth)*(1.-smoothstep(36.,38.,depth));
+     if(kind==3.){
+       float shopCorner=length(max(vec2(abs(p.x)-1.74,abs(depth-9.25)-1.08),0.));
+       float stepShade=length(max(vec2(abs(p.x+2.34)-.56,abs(depth-9.6)-1.71),0.));
+       if(depth<11.7)d=abs(p.x-rightWall);
+       d=min(d,min(shopCorner,stepShade));
+       tone*=1.-mask*(.35*exp(-d*1.41)+.25*exp(-d*9.1));
+     }else tone*=1.-mask*.44*exp(-max(0.,h)*3.);
+   }
    tone*=1.-.33*exp(-max(h,0.)*3.6)*nearWall;
    if(kind==3.){
      float edge=min(shaft-.46,length(p-vec2(1.88,.785))-.2);

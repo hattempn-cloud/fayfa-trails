@@ -86,7 +86,7 @@ function slab(k){
   for(const front of [true,false]){
     const [scale,z]=front?rings.at(-1):rings[0]
     const vertex=(u,v)=>k.v(u,center+v,z,0,0,front?1:-1,skin,
-      .5+u/3.035,(1024+640*(.5-v/1.64))/1664,front?K.brassSign:K.bark)
+      .5+u/3.035,(1024+640*(.5-v/1.64))/SIGN_HEIGHT,front?K.brassSign:K.bark)
     const mid=vertex(0,0),pts=edge.map(([u,v])=>vertex(u*scale,v*scale))
     pts.forEach((v,i)=>{
       const next=pts[(i+1)%pts.length]
@@ -183,3 +183,5 @@ export function basaltGate(m) {
   m.solids.disc(...gatePoint(1.88,.785),.268,A-.2,A+.43)
   entryWalls(m,k,r)
 }
+
+export const SIGN_HEIGHT = 3200
