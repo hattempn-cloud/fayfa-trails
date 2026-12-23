@@ -20,16 +20,16 @@ export function entryPassage(m) {
     m.solids.box(...world(x, z), w * scale / 2, d / 2, yaw, lane.y + bottom, lane.y + top)
   const basalt = 0x625f59, slate = 0x423e3b, mortar = 0x817a70
   const walnut = 0x593222, cedar = 0x834a30, ebony = 0x38231d
-  const bronze = 0x4c3928, brass = 0xc08c4d, black = 0x231e1b, ivory = 0xeadab2
+  const bronze = 0x4c3928, brass = 0xc08c4d, ivory = 0xeadab2
   const dye = [0x92402c, 0xc6a35c, 0x274c50, 0x542932, 0x43606a]
   const panel = (x, y, z, w, h, tint, finish = K.cloth) =>
     k.quad([x-w/2,y,z],[x+w/2,y,z],[x+w/2,y+h,z],[x-w/2,y+h,z],tint,finish)
   const diamond = (x, y, z, w, h, tint, finish = K.cloth) =>
     k.quad([x-w,y,z],[x,y-h,z],[x+w,y,z],[x,y+h,z],tint,finish)
 
-  // The left pier is narrower to leave a recess for the dark stair.
+  // Both stone piers frame the shop. The stair rises outside the left pier.
   for (const side of [-1, 1]) {
-    const end = side < 0 ? 1.68 : 2.32, w = end - 1.23, x = side * (1.23 + w / 2)
+    const w = 2.32 - 1.23, x = side * (1.23 + w / 2)
     k.box(x, -.35, -8.815, w, 3.59, 1.05, basalt, K.rubble, {s:side*1.23})
     k.box(x, -.1, -8.79, w+.055, .33, 1.08, slate, K.rubble)
     k.box(x, .23, -8.79, w+.066, .052, 1.095, mortar, K.plaster)
@@ -41,20 +41,6 @@ export function entryPassage(m) {
     obstacle(side*1.73, -9.24, 1.19, 1.92, -.25, 4.24)
     obstacle(side*1.456, -8.133, .64, .294, -.14, 2.67)
   }
-  // Short return flight, partly hidden behind a cheek wall. The top
-  // landing and grille close off this recess independently of the alley.
-  k.box(-2.005, 1.02, -9.278, .635, 2.27, .116, black, K.plaster)
-  for (let i = 0; i < 7; i++) {
-    const y = (i+1)*.174, z = -8.335-i*.151
-    k.box(-1.984, -.06, z, .611, y+.06, .154, slate, K.rubble, {s:i*1.47})
-    k.box(-1.984, y-.027, z+.009, .614, .036, .174, 0x696564, K.plaster)
-    k.box(-2.293, -.09, z, .093, y+.64, .153, basalt, K.rubble)
-    k.box(-2.293, y+.55, z, .11, .043, .164, mortar, K.plaster)
-    k.box(-2.228+i*.079, 1.235, -9.21, .031, 1.92, .03, 0x352e27, K.wood)
-  }
-  k.rod([-2.275,.95,-8.248],[-2.275,2.12,-9.257],.025,bronze,K.iron)
-  for (const i of [0,3,6])
-    k.rod([-2.275,.565+i*.174,-8.335-i*.151],[-2.275,1.054+i*.174,-8.335-i*.151],.016,bronze,K.iron)
 
   // A shadowed timber soffit under a projecting course of irregular stone.
   k.box(0, 2.732, -9.204, 2.51, .548, 1.994, slate, K.rubble, {skip:'u'})

@@ -56,6 +56,8 @@ The following recordings are offered under [CC0 1.0](https://creativecommons.org
 
 ## Scanned materials and HDR skies
 
+- [Slate Floor 02 — Dimitrios Savva, Poly Haven](https://polyhaven.com/a/slate_floor_02). CC0, 2K albedo and OpenGL normal maps with in-game mineral tint and adjusted relief. The market entrance and its branching layout were rebuilt from the project owner's photograph and the opening shots of the two credited market walks. The doors beyond the shaded turn and upper landing are inferred.
+
 [Poly Haven CC0 assets](https://polyhaven.com/license) were resized, channel packed or logarithmically encoded for the real-time renderer. The panoramic skies are used for light and clouds. The mountains and route are built in the game.
 
 - [Asphalt 02 — Rob Tuytel](https://polyhaven.com/a/asphalt_02)

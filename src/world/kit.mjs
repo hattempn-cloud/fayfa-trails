@@ -18,29 +18,28 @@ export const K = {
   weave: 11,
   leaf: 12,
   bark: 13,
+  basalt: 14,
+  brassSign: 15,
 }
 const vertexHead = 'attribute vec3 aFinish;attribute vec3 color;varying vec3 vFinish;varying vec3 vPaint;\n'
 const head = `
 varying vec3 vFinish;varying vec3 vPaint;
 uniform sampler2D uSigns;
-vec2 cellPoint(vec2 c){return fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3))))*43758.5453);}
-// Irregular flags: distance to the nearest joint, and a tone for each stone.
-vec2 flags(vec2 p){
- vec2 n=floor(p),f=fract(p),mg=vec2(0.),mr=vec2(0.);float md=8.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));vec2 r=g+.12+.76*cellPoint(n+g)-f;float d=dot(r,r);if(d<md){md=d;mr=r;mg=g;}}
- float e=8.;
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 g=mg+vec2(float(i),float(j));vec2 r=g+.12+.76*cellPoint(n+g)-f;vec2 q=r-mr;if(dot(q,q)>.0001)e=min(e,dot(.5*(mr+r),normalize(q)));}
- return vec2(e,cellPoint(n+mg+7.).x);
-}
+uniform sampler2D uSlate;
+uniform sampler2D uSlateN;
 `
 const color = `
  float kind=floor(vFinish.z+.5);vec2 st=vFinish.xy;
  float away=length(cameraPosition-vW);
  vec4 a0=texture2D(uNoise,st*.037+vW.xz*.003),a1=texture2D(uNoise,st*vec2(.31,.057));
+ vec2 bumps=vec2(0.);
+ vec2 frameUV=st;
  vec3 tone=vPaint;float shine=0.;vec3 emit=vec3(0.);float dent=1.;
  if(kind<.5){
   vec3 s=mix(vec3(.2),texture2D(uStone,st*.47).rgb,.72)/vec3(.236,.194,.15);
-  float n=texture2D(uStoneN,st*.47).z*1.06;
+  vec3 stoneR=texture2D(uStoneN,st*.47).xyz*2.-1.;
+  float n=stoneR.z*.53+.53;
+  bumps=stoneR.xy*.94;
   tone*=s*mix(1.,n*n,.8)*(.76+.46*a0.a);
  }else if(kind<1.5){
   vec3 s=texture2D(uStucco,st*.4).rgb/vec3(.2747,.2261,.156);
@@ -51,19 +50,28 @@ const color = `
  }else if(kind<2.5){
   float plank=floor(st.x/.16),seam=abs(fract(st.x/.16)-.5);
   float grain=texture2D(uNoise,vec2(st.x*1.3+plank*.37,st.y*.09)).a;
-  tone*=(.55+.85*grain)*(.86+.28*fract(plank*.618));
+  vec4 fibres=texture2D(uNoise,vec2(st.x*2.95+grain*.041,st.y*.212));
+  float wood=.65+.47*grain+.32*(fibres.r-.46);
+  bumps=vec2((fibres.a-.46)*.28,(a1.g-.5)*.085);
+  tone*=wood*(.8+.32*fract(plank*.618))*vec3(.96,.89,.91);
+  shine=.16;
   float w=fwidth(st.x/.16);
   tone*=1.-.55*smoothstep(.47-w,.49,seam)*(1.-smoothstep(.3,.9,w));
  }else if(kind<3.5){
-  vec2 q=vW.xz*1.5+.18*(texture2D(uNoise,vW.xz*.11).rg-.5);
-  vec2 f=flags(q);float w=fwidth(q.x)+fwidth(q.y);
-  float joint=(1.-smoothstep(.012,.03+w,f.x))*.045/(.045+w);
-  vec3 s=texture2D(uConcrete,vW.xz*.4).rgb/vec3(.179,.172,.126);
-  s=mix(vec3(.87,.91,.92),s,.26);
-  vec4 z=texture2D(uNoise,vW.xz*.23);
-  tone*=mix(vec3(.7,.69,.67),vec3(1.05,.98,.9),f.y)*(.62+.5*z.a)*s;
-  tone=mix(tone,vec3(.075,.068,.05),joint*.72);
-  dent=1.-.3*joint;shine=.35*(1.-joint);
+  // Photogrammetry of split slate with world-aligned joints. The same
+  // pattern continues through the gate onto the fork and into each doorway.
+  vec2 q=mat2(.921,-.39,.39,.921)*vW.xz*.347;
+  frameUV=q;
+  vec4 z=texture2D(uNoise,vW.xz*.12);
+  vec3 albedo=texture2D(uSlate,q).rgb;
+  vec3 slabN=texture2D(uSlateN,q).rgb*2.-1.;
+  float luminance=dot(albedo,vec3(.31,.61,.08));
+  vec3 dye=mix(vec3(.94,.965,1.03),vec3(1.08,1.02,.96),z.a);
+  tone*=clamp(11.5*luminance-.486,.175,2.01)*dye*(.66+.64*z.r);
+  tone*=mix(1.,.59,uRain);
+  bumps=slabN.xy*2.16;
+  dent=clamp(slabN.z*1.78-.745,.29,1.);
+  shine=(.21+.31*z.g+.41*uRain)*dent;
  }else if(kind<4.5){
   float u=fract(st.x/.34),v=st.y;
   float w=fwidth(st.x/.34);
@@ -83,7 +91,7 @@ const color = `
   vec2 q=st*vec2(34.,26.);float h=.5+.5*sin(q.x)*sin(q.y);
   tone*=.55+.6*h;emit=tone*(1.05-h)*(uNight*9.+uDusk*2.6);
  }else if(kind<12.5){tone*=.6+.8*a1.r;}
- else {
+ else if(kind<13.5){
   vec2 uv=st*vec2(1.75,.22)+.04*a1.rg;
   vec4 fibres=texture2D(uNoise,uv);
   float seam=abs(fibres.a-.49);
@@ -92,12 +100,48 @@ const color = `
   tone*=mix(.8,1.12,smoothstep(.18,.79,fibres.r))*(.83+.34*a1.a);
   tone*=mix(.74,1.36,smoothstep(.18,1.92,textureL))*(1.-.24*crease);
  }
+ else if(kind<14.5){
+  vec2 uv=st*.76;
+  vec3 rock=texture2D(uRock,uv).rgb;
+  float tint=dot(rock,vec3(.26,.61,.13));
+  vec3 roughN=texture2D(uRockN,uv).rgb*2.-1.;
+  bumps=roughN.xy*.86;
+  tone*=clamp(.54+3.6*tint,.55,1.41)*(.62+.62*a1.a)*vec3(.96,.985,1.);
+  dent=clamp(roughN.z,.58,1.);
+  shine=.08;
+ }else{
+  tone=texture2D(uSigns,st).rgb;
+  float gild=smoothstep(.15,.68,tone.r);
+  shine=.06+.36*gild;
+  emit=tone*gild*(.043+uNight*.6);
+ }
+ // Ambient visibility around the two basalt plinths, in the shop recess
+ // and under the upper house. This survives the mobile no-SSAO preset.
+ vec2 delta=vW.xz-vec2(42.72113,85.14912);
+ if(abs(delta.x)<16. && abs(delta.y)<13.){
+   vec2 p=mat2(.16725,.98591,-.98591,.16725)*delta;
+   float h=vW.y-1619.3;
+   float shaft=length(vec2(abs(p.x)-2.06,p.y));
+   float nearWall=smoothstep(-5.6,-4.96,p.y)*(1.-smoothstep(-1.04,-.51,p.y))*smoothstep(1.7,2.58,abs(p.x));
+   float shop=smoothstep(7.76,9.75,-p.y)*(1.-smoothstep(1.04,1.82,abs(p.x)))*(1.-smoothstep(2.54,3.08,h));
+   float shelter=smoothstep(7.65,9.14,-p.y)*(1.-smoothstep(-3.4,-2.72,p.x))*(1.-smoothstep(2.52,2.85,h));
+   tone*=1.-.58*shop-.55*shelter;
+   tone*=1.-.33*exp(-max(h,0.)*3.6)*nearWall;
+   if(kind==3.){
+     float edge=min(shaft-.46,length(p-vec2(1.88,.785))-.2);
+     tone*=1.-.55*exp(-max(0.,edge)*4.1);
+   }
+ }
  diffuseColor.rgb=tone*dent;
 `
 const light = `
  if(shine>0.){
   vec3 nk=normalize(normal*mat3(viewMatrix)),ek=normalize(vW-cameraPosition),rk=reflect(ek,nk);
-  float fk=pow(1.-max(0.,dot(-ek,nk)),4.);
+  float fk=pow(1.-clamp(dot(-ek,nk),0.,1.),4.);
+  float spec=max(0.,dot(rk,uSun));
+  float rough=kind==3.?mix(28.,90.,uRain):46.;
+  outgoingLight+=uSunlight*shine*pow(spec,rough)*(.06+.21*uRain)*smoothstep(.02,.28,reflectedLight.directDiffuse.g);
+
   outgoingLight+=skyTint(vec3(rk.x,abs(rk.y),rk.z))*shine*(.02+.16*fk)*(1.+1.6*uRain);
  }
  outgoingLight+=emit;
@@ -110,6 +154,10 @@ export function kitMaterial(signs) {
       vertex: 'vFinish=aFinish;vPaint=color;',
       head,
       color,
+      normal: `
+        mat3 TBN=surfaceFrame(normal,-vViewPosition,frameUV);
+        normal=normalize(normal+TBN*vec3(bumps*(1.-smoothstep(23.,75.,away)),0.));
+      `,
       light,
       metal: 'shine*.4',
     },

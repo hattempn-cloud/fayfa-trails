@@ -96,7 +96,7 @@ async function fetchAll(names) {
 }
 const paint = () => new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0)))
 
-async function explore(save) {
+async function explore(save, atGate = false) {
   if (state !== 'front') return
   if (!hasGl()) return trouble('noGl')
   state = 'loading'
@@ -126,9 +126,11 @@ async function explore(save) {
     audio = new W.Soundscape(sound)
     audio.volume = s.volume
     audio.muted = s.mute
+    if(atGate && !phone && s.quality==='auto') s.quality='ultra'
     quality()
     if (s.weather) world.setWeather(s.weather)
     play.begin(save)
+    if(atGate) play.startAtGate()
     meter(0.97, 'shaders')
     await paint()
     // Compile before the curtain rises.
@@ -163,7 +165,7 @@ function enter() {
   last = performance.now()
   requestAnimationFrame(loop)
   audio.start()
-  notice('view')
+  if(!play.gateIntro) notice('view')
 }
 async function race() {
   if (state !== 'front') return
@@ -268,7 +270,9 @@ function notice(kind, place, first) {
     mode()
     audio?.door(kind === 'out')
     store()
-  } else if (kind === 'near') banner(place, first)
+  } else if (kind === 'near') {
+    if(!play.gateIntro) banner(place,first)
+  }
   else if (kind === 'arrived') {
     say(w('arrived') + ' ' + name(place))
     audio?.chime()
@@ -600,6 +604,7 @@ root.addEventListener('click', (e) => {
   if (!b) return
   const a = b.dataset.do
   if (a === 'explore') return explore(null)
+  if (a === 'gate') return explore(loadProgress(),true)
   if (a === 'continue') return explore(loadProgress())
   if (a === 'race') return race()
   if (a === 'lang') {

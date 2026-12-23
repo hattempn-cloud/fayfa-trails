@@ -23,6 +23,7 @@ import { lam } from '../light.mjs'
 import { Kit, K, kitMaterial } from './kit.mjs'
 import { unfinished } from './unfinished.mjs'
 import { gateApron } from './gateApron.mjs'
+import { gateStair } from './gateStair.mjs'
 import { entryPassage } from './entryPassage.mjs'
 import { basaltGate, paintPlaque } from './basaltGate.mjs'
 import { courtyard } from './courtyard.mjs'
@@ -759,6 +760,7 @@ export class Market {
     gateApron(this)
     entryPassage(this)
     basaltGate(this)
+    gateStair(this)
   }
   bench(k, x, z, yaw, w = 1.7) {
     k.box(x, 0.4, z, w, 0.07, 0.44, woods[2], K.wood, { yaw, skip: 'u' })

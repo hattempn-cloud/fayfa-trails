@@ -7,7 +7,7 @@ import { Ground } from '../src/world/ground.mjs'
 import { landmarks, trust, toLocal, toGeo, LAT0, LON0 } from '../src/world/geo.mjs'
 import { START } from '../src/world/play.mjs'
 import { parks, parkFor } from '../src/world/parks.mjs'
-import { plan, tree, stairSteps, terrace, flight } from '../src/world/bazaarPlan.mjs'
+import { gateSteps, plan, tree, stairSteps, terrace, flight } from '../src/world/bazaarPlan.mjs'
 
 const output = process.argv[2] || 'Fayfa-Earth.kml'
 if (!output.toLowerCase().endsWith('.kml')) throw Error('Choose a .kml output file')
@@ -166,8 +166,8 @@ const market = folder('market-plan', marketName, [
     'shops', plan.shops.map((b) => outline(plan.corners(b)))),
   marketPart('ممرات المشاة · ' + plan.lanes.length, 'تتبع الخطوط الفاتحة وسط الممرات بين الدكاكين والساحات.',
     'alleys', plan.lanes.map((lane) => marketPath(lane.pts))),
-  marketPart('السلالم · ' + (plan.stairs.length+1), 'تربط السلالم الزرقاء مستويات السوق عبر ' + (stepCount+flight.n) + ' درجة في اللعبة.',
-    'steps', [...plan.stairs.map((f) => marketPath([f.from, f.to])),marketPath([[flight.x,flight.z],[flight.x,flight.z+flight.run]])]),
+  marketPart('السلالم · ' + (plan.stairs.length+2), 'تربط السلالم الزرقاء مستويات السوق عبر ' + (stepCount+flight.n+16) + ' درجة في اللعبة.',
+    'steps', [...[...plan.stairs,gateSteps].map((f) => marketPath([f.from, f.to])),marketPath([[flight.x,flight.z],[flight.x,flight.z+flight.run]])]),
   marketPart('منصة التالقة', 'جلسة مرتفعة فوق المقهى. توضح الخريطة حدودها الأفقية التقريبية.', 'square', [outline(terrace)]),
   ...plan.squares.map((s) => s.name === 'lookout'
     ? marketPart('المطل قيد التجهيز', 'يُظهر اللون البرتقالي حدود المطل غير المكتمل في مشهد اللعبة.',

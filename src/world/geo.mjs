@@ -33,8 +33,8 @@ export const landmarks = [
     en: 'Al Nafiah market',
     trust: 'pin',
     note: [
-      'بعد البوابة يتفرع الطريق حول الدكان المقابل. يسارًا إلى التالقة ويمينًا إلى ممر الدرج. بعد المقهى انزل نحو بسطة الدرج ثم انعطف إلى المطل قيد الإنشاء. المخطط تقريبي.',
-      'At the shop facing the gate, turn left for the fig or right for the stepped lane. Beyond the café, follow the switchback to the unfinished lookout. The layout is approximate.',
+      'بعد البوابة يتفرع الطريق حول الدكان المقابل. خذ الممر الواسع يمينًا للتالقة. على اليسار درج وممر مظلّل. بعد المقهى انزل نحو بسطة الدرج ثم انعطف إلى المطل قيد الإنشاء. المخطط تقريبي.',
+      'At the shop facing the gate, take the wider right passage to the fig. Steps and a shaded passage are on the left. Beyond the café, follow the switchback to the unfinished lookout. The layout is approximate.',
     ],
   },
   {

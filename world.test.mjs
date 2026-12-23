@@ -341,7 +341,7 @@ test('every label exists in Arabic and English', () => {
 })
 import { Market } from './src/world/market.mjs'
 import { Kit } from './src/world/kit.mjs'
-import { tree, leftFork } from './src/world/bazaarPlan.mjs'
+import { tree, rightFork } from './src/world/bazaarPlan.mjs'
 import { rng } from './src/core.mjs'
 test('the bazaar is walkable to the lookout, around the stair landing and onto the cafe roof', () => {
   const g = Object.create(ground)
@@ -360,7 +360,7 @@ test('the bazaar is walkable to the lookout, around the stair landing and onto t
   m.lookout()
   solids.disc(tree.x, tree.z, 1.45, tree.y - 1, tree.y + 5)
   const outlook=plan.squares[1]
-  const points = [[49,85.9], ...plan.lanes[0].pts, ...leftFork,...[1,2,3,4,5,6,7,15,14,16,17,8,9].flatMap(i=>plan.lanes[i].pts),[outlook.x,outlook.z]]
+  const points = [[49,85.9], ...plan.lanes[0].pts, ...rightFork,...[1,2,3,4,5,6,7,15,14,16,17,8,9].flatMap(i=>plan.lanes[i].pts),[outlook.x,outlook.z]]
   w.place(...points[0])
   for (const [x, z] of [...points, ...points.slice().reverse()]) {
     const distance = () => hypot(x - w.p.x, z - w.p.z)

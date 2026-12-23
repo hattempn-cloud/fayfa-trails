@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { rng } from './src/core.mjs'
-import { A, gatePoint, gateYaw, leftFork, plan, rightFork } from './src/world/bazaarPlan.mjs'
+import { A, gatePoint, gateSteps, gateYaw, leftFork, plan, rightFork } from './src/world/bazaarPlan.mjs'
 import { Solids } from './src/world/collide.mjs'
 import { Ground } from './src/world/ground.mjs'
 import { Kit } from './src/world/kit.mjs'
@@ -41,8 +41,9 @@ function follow(points) {
 }
 
 for (const [name, branch, destination] of [
-  ['left', leftFork, plan.lanes[1].pts[1]],
-  ['right', rightFork, plan.lanes[13].pts[0]],
+  ['shaded left', leftFork.slice(0,-1),leftFork.at(-1)],
+  ['main right', rightFork, plan.lanes[1].pts[1]],
+  ['right to the return stairs', rightFork.slice(0,4), plan.lanes[13].pts[0]],
 ]) {
   test(name + ' market fork reaches its adjoining alley and returns through the gate', () => {
     const outward = [gatePoint(0, 1), ...branch, destination]
@@ -56,7 +57,7 @@ test('all four side shops and the shop facing the gate can be entered and left',
   for (const [i, shop] of plan.shops.entries()) {
     if (shop.lane !== 0) continue
     const { x, z, y } = m.thresholds[i]
-    const apron = gatePoint(0, shop.entry ? -6 : depth(x, z))
+    const apron = gatePoint(0, shop.entry ? -6 : Math.max(-7.32,depth(x, z)))
     const gate = gatePoint(0, 0)
     const walker = follow([gate, apron, [x, z]])
     assert.ok(Math.abs(walker.p.y - y) < .005, 'shop floor ' + i)
@@ -82,4 +83,27 @@ test('the shop directly ahead stops pedestrians at the stock counter and the rea
       else assert.ok(v < -10.45 && v > -10.95, 'missed the back wall at ' + v)
     }
   }
+})
+
+test('sixteen real risers ascend beside the entrance shop and return to the forecourt', () => {
+  const w=new Walker(ground,solids)
+  const start=gatePoint(-2.34,-7.23), upper=gatePoint(-2.34,-11.17)
+  w.place(...start)
+  for(const [point,height] of [[upper,gateSteps.hi],[start,A]]) {
+    const [x,z]=point
+    const distance=()=>Math.hypot(w.p.x-x,w.p.z-z)
+    for(let i=0;i<900 && distance()>.06;i++){
+      w.yaw=Math.atan2(x-w.p.x,w.p.z-z)
+      w.step({y:Math.min(1,distance()*2)},1/120)
+      assert.equal(w.climb,0)
+    }
+    assert.ok(distance()<.07)
+    assert.ok(Math.abs(w.p.y-height)<.045)
+  }
+})
+
+test('entrance geometry and surface attributes stay finite',()=>{
+  for(const data of [m.k.p,m.k.n,m.k.c,m.k.f])assert.ok(data.every(Number.isFinite))
+  assert.ok(m.k.i.every(i=>i>=0 && i<m.k.p.length/3))
+  assert.equal(plan.shops.filter(b=>b.entry).length,1)
 })

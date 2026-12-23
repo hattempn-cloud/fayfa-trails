@@ -175,7 +175,11 @@ export class Explorer {
   }
   // Size of the drawing buffer for a css size.
   pixels(w, h) {
-    const dpr = min(globalThis.devicePixelRatio || 1, this.level.ratio),
+    const native=globalThis.devicePixelRatio || 1
+    // At Ultra, downsample fine stone edges on standard-DPI screens.
+    // Limit the render target on very dense desktop panels.
+    const target=this.level===levels.ultra && !this.phone?max(native,1.22):native
+    const dpr = min(target, this.level.ratio, Math.sqrt(4650000/(w*h))),
       s = dpr * this.scale
     return [max(2, round(w * s)), max(2, round(h * s))]
   }

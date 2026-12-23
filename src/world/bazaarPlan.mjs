@@ -209,13 +209,13 @@ for(const lot of lots) if(lot.lane===0 && !lot.entry){
   const [x,z]=gatePoint(lot.side*4,-t)
   if(hypot(lot.x-x,lot.z-z)>2)continue
   const back=lot.d/2+abs((lot.x-gx)*cos(gateYaw)-(lot.z-gz)*sin(gateYaw))
-  const inside=lot.side>0?4.06:3.95
+  const inside=lot.side>0?4.8:4.59
   lot.d=back-inside
   ;[lot.x,lot.z]=gatePoint(lot.side*(inside+lot.d/2),-t)
 }
 lanes[0].pts[1]=gatePoint(0,-5.6)
 lanes[1].pts[0]=gatePoint(.275,-11.95)
-lanes[13].pts[1]=gatePoint(3.16,-11.56)
+lanes[13].pts[1]=gatePoint(3.29,-11.65)
 const branch=(points,width)=>{
   const route=[lanes[0].pts[1],...points.map(p=>gatePoint(...p))]
   for(let i=1;i<route.length;i++){
@@ -225,9 +225,13 @@ const branch=(points,width)=>{
   }
   return route
 }
-export const leftFork=branch([[-2.76,-6.79],[-2.74,-10.05],[-2.29,-11.04],
-  [-.96,-11.39],[.275,-11.95]],[2.55,2.14,1.88,1.42,1.98])
-export const rightFork=branch([[2.78,-6.79],[2.88,-9.69],[3.16,-11.56]],[2.55,2.32,2.37])
+// The visitor's right is the broad through route. A secondary gallery sits
+// under the building to the left of a flight. Its far end is inferred.
+export const leftFork=branch([[-3.63,-6.75],[-3.73,-8.28],[-3.73,-10.55],
+  [-5.65,-10.64]],[2.45,1.70,1.54,1.86])
+export const rightFork=branch([[3.08,-6.72],[3.25,-9.68],[3.29,-11.65],
+  [1.72,-12.15],[.275,-11.95]],[2.45,3.04,3,2.72,2.55])
+export const gateSteps={from:gatePoint(-2.34,-7.98),to:gatePoint(-2.34,-10.94),lo:A,hi:A+16*.17,w:1.04}
 export const plan = { lanes, stairs, squares, shops: lots, corners }
 // Cream and pale blue houses that overlook the lanes in the photographs.
 export const neighbours = [

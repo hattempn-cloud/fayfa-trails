@@ -48,8 +48,12 @@ const wallVertex = `
    if(aLook.w>.5)vSide.y-=size.y-(aLook.y*${STOREY}+.6);
   }
  #else
-  // Values 2 and 3 identify the front face of the entrance block.
-  if(aLook.w>1.5)vLook.w=(aLook.w-2.5)*normal.z>.25?2.:1.;
+  // The low two bits select the porch. A balcony can face the road
+  // independently of which side opens to the yard.
+  if(aLook.w>1.5){
+   vLook.w=(mod(aLook.w,4.)-2.5)*normal.z>.25?2.:1.;
+   if((aLook.w>7.5?-normal.z:normal.z)>.5&&aLook.w>3.5)vLook.w+=4.;
+  }
   if(abs(normal.x)>.5){vSide=vec3((position.z*normal.x+.5)*size.z,position.y*size.y,0.);vSpan.x=size.z;}
   else if(abs(normal.z)>.5)vSide=vec3((-position.x*normal.z+.5)*size.x,position.y*size.y,0.);
   else vSide=vec3(position.x*size.x,position.z*size.z,1.);
@@ -103,10 +107,17 @@ const color = `
  }else if(style>1.5&&style<2.5){
   // Bare concrete blocks in forty by twenty courses.
   vec2 b=st/vec2(.4,.2);b.x+=floor(b.y)*.5;
-  vec2 q=abs(fract(b)-.5);vec2 a=fwidth(b);
+  vec2 localBlock=fract(b)-.5,q=abs(localBlock),a=edge/vec2(.4,.2);
   float joint=max(smoothstep(.46-a.x,.47+a.x,q.x),smoothstep(.43-a.y,.45+a.y,q.y))*(1.-smoothstep(.25,.8,a.y));
-  stoneW=vec3(1.-.3*joint)*(.86+.28*h2(floor(b)))*mix(vec3(1.),plaster,.5);
+  stoneW=vec3(1.-.46*joint)*(.83+.33*h2(floor(b)))*mix(vec3(1.),plaster,.53);
+  vec2 lip=smoothstep(vec2(.414,.365)-a,vec2(.465,.433)+a,q);
+  relief=sign(localBlock)*lip*(1.-joint)*.39*detail;
  }else stoneW=mix(vec3(1.),plaster,.47);
+ if(style<.5&&roof<.5&&detail>.01){
+  // Fine render catches grazing light. Reuse the stone normal at a much
+  // smaller scale than the masonry so it reads as grit in the limewash.
+  relief=(texture2D(uStoneN,st*1.56+seed).xy*2.-1.)*.155*detail;
+ }
  vec3 surface=tone*stoneW;
  float stains=smoothstep(.45,.75,g1.r*.65+g1.a*.35);
  surface*=mix(1.,.72,stains*.62)*(.9+.2*g0.a);
@@ -120,8 +131,11 @@ const color = `
   float id=h2(vec2(ix+seed*17.,level*7.+vSpan.x+seed));
   vec2 half_=style>2.5?vec2(.34,.44):vec2(.52+.22*h1(seed*3.7),.68);
   float base_=style>2.5?1.05:.95;
-  bool entrance=vLook.w>1.5&&level<.5&&abs((ix+.5)*cell-vSpan.x*.5)<1.28;
-  bool on=level>=0.&&level<floors&&id>.17&&!entrance;
+  float centre=abs((ix+.5)*cell-vSpan.x*.5);
+  bool entrance=mod(vLook.w,4.)>1.5&&level<.5&&centre<1.46;
+  bool balcony=vLook.w>4.5&&level==1.&&centre<cell*.52;
+  bool on=level>=0.&&level<floors&&(balcony||id>.17)&&!entrance;
+  if(balcony){base_=.073;half_=vec2(.696,1.108);}
   vec2 p=vec2(x,y-base_-half_.y);
   // Rounded heads on roughly a third of the houses.
   float arch=step(.66,h1(seed*9.1))*half_.x*.8;
@@ -131,6 +145,16 @@ const color = `
   // Projecting slab edges leave a shadow over the plaster. Stone houses
   // have narrow pale courses instead, with a little hand-laid variation.
   float top=floors*${STOREY}-st.y;
+  float runoff=smoothstep(.48,.72,g1.a*.77+g2.g*.23);
+  float fringe=1.-smoothstep(.09,.74+1.36*runoff,top);
+  surface*=1.-fringe*(.18+.26*runoff+.09*uRain);
+  surface*=1.-.32*bar(top-.185,.041,edge);
+  surface*=1.+.23*bar(top-.068,.023,edge);
+  if(vLook.w>4.5&&level<1.){
+   float reach=mod(count,2.)>.5?1.61:cell*.5+1.03;
+   float shade=bar(st.x-vSpan.x*.5,reach,.4+edge);
+   surface*=1.-shade*.48*smoothstep(1.68,2.96,y);
+  }
   if(style<.5||abs(style-2.)<.5){
    float endY=${STOREY}-y;
    surface*=1.-.28*(1.-smoothstep(.09,.37,endY))*(.7+.3*g1.g);
@@ -146,12 +170,15 @@ const color = `
    float course=bar(y-2.81+(g2.a-.5)*.038,.065,edge);
    surface=mix(surface,vec3(.49,.465,.412)*stoneW,course*.67);
   }
-  if(on&&abs(p.x)<half_.x+.18+edge){
+  if(on&&abs(p.x)<half_.x+.26+edge){
    float outline=1.-smoothstep(.118-edge,.118+edge,dist);
    float hole=1.-smoothstep(-edge,edge,dist);
    float bevel=bar(dist-.094,.015,edge)*detail;
    vec3 surround=style>2.5?vec3(.51,.455,.38)*stoneW:trim;
+   surface*=1.-.32*bar(dist-.106,.077,edge)*detail;
    surface=mix(surface,surround*(.83+.31*g2.a)+bevel*.09,outline*.91);
+   vec2 edgeN=sign(p)*(q.x>q.y?vec2(1.,0.):vec2(0.,1.));
+   relief=mix(relief,edgeN*.47,bar(dist-.097,.023,edge)*detail);
    // A cast sill, a short shadow and damp vertical streaks underneath.
    float under=base_-y;
    float within=bar(x,half_.x+.17,edge);
@@ -165,29 +192,54 @@ const color = `
     #ifdef ROUND
      tangent=-tangent;
     #endif
-    vec2 shift=vec2(dot(eye,tangent),eye.y)*(.13/max(.23,dot(eye,N)));
+    vec2 shift=vec2(dot(eye,tangent),eye.y)*(.17/max(.23,dot(eye,N)));
     vec2 uv=p-shift;
     float inner=max(abs(uv.x)-half_.x,abs(uv.y)-half_.y);
     if(arch>0.&&uv.y>half_.y-arch)inner=length(vec2(uv.x,(uv.y-half_.y+arch)*half_.x/arch))-half_.x;
     float recess=1.-smoothstep(-.045-edge,-.045+edge,inner);
     recess=mix(1.,recess,detail);
-    vec3 jamb=surround*(.31+.4*smoothstep(-.05,.09,-uv.y));
+    float bevelSide=step(abs(uv.y)-half_.y,abs(uv.x)-half_.x);
+    vec3 jamb=surround*(.26+.39*smoothstep(-.05,.09,-uv.y));
+    jamb*=.55+.45*smoothstep(-.045,.095,inner);
+    jamb=mix(jamb,trim*1.16+.045,bar(inner+.023,.021,edge)*detail);
     float cross_=max(bar(uv.x,.022,edge),bar(uv.y-.29,.026,edge))*detail;
-    float shutter=step(.82,h1(id*91.));
+    float shutter=balcony?0.:step(.82,h1(id*91.));
     float curtains=smoothstep(.10,.23,abs(uv.x-shift.x)-.28*h1(id*13.4))*step(.54,h1(id*3.33));
     float folds=.7+.26*sin((uv.x-shift.x)*49.)*detail;
     vec3 pane=mix(vec3(.010,.017,.023),vec3(.14,.12,.095)*folds,curtains);
     float slats=.8+detail*.26*sin(uv.y*81.);
     pane=mix(pane,vec3(.092,.055,.031)*slats,shutter);
     pane=mix(pane,vec3(.19,.17,.135),cross_);
-    pane*=.44+.56*smoothstep(.0,.24,-inner);
+    pane*=.39+.61*smoothstep(.0,.24,-inner);
+    pane*=1.-.42*detail*smoothstep(half_.y-.31,half_.y,uv.y);
     surface=mix(surface,mix(jamb,pane,recess),hole);
-    relief*=1.-outline;
+    relief=mix(relief,-mix(vec2(0.,sign(uv.y)),vec2(sign(uv.x),0.),bevelSide)
+      *1.25*(1.-recess)*detail,hole);
     glassy=hole*recess*(1.-shutter)*(1.-cross_);
+    // Ironwork sits in front of the glass. Work in metres on the outer
+    // face so the grille and recessed mullions move independently.
+    if(!balcony&&detail>.01&&(level<1.||id>.78)){
+     vec2 iron=p+.19*shift;
+     float spacing=half_.x/4.;
+     float rod=(fract(iron.x/spacing+.5)-.5)*spacing;
+     float upright=bar(rod,.011,edge);
+     float strap=bar(abs(iron.y)-half_.y*.67,.018,edge);
+     float diamond=abs(rod)+abs(iron.y)*.48;
+     float fret=bar(diamond-spacing*.5,.009,edge);
+     float mask=max(max(upright,strap),fret)*detail*hole;
+     vec3 rail=mix(vec3(.018,.022,.021),trim*.51,.24);
+     rail+=vec3(.134,.107,.069)*bar(rod+.006,.004,edge)*detail;
+     rail=mix(rail,vec3(.39,.25,.104),upright*strap*.76);
+     surface=mix(surface,rail,mask);
+     glassy*=1.-mask;
+     relief*=1.-mask;
+    }
     sunGlass=glassy*(.92-.34*curtains);
     lit=glassy*step(.44,h1(id*37.7+seed))*(1.-.5*curtains)*(.58+.42*h1(id*21.));
    }
   }
+ }else if(style>5.5){
+  surface=tone*(.84+.31*g2.a+.53*roof);
  }else if(roof<.5&&style>4.5){
   // Painted timber entrance with raised panels, iron hardware and a warm lamp.
   vec2 p=vec2(st.x-vSpan.x*.5,st.y);
@@ -307,6 +359,54 @@ const paints = [
 const stones = [0xb3aa9b, 0xa39a8b, 0x958e84, 0xbdb29f].map((c) => C(c).multiplyScalar(0.55))
 const block = C(0x9a968e).multiplyScalar(0.62),
   tankTones = [C(0xe8ecee).multiplyScalar(0.75), C(0xdfe5e8).multiplyScalar(0.7), C(0x2d3338)]
+
+// Add only upper-storey projections, leaving the yards and the existing
+// colliders alone. The lip, soffit and rails use the same near batch.
+function roadsideFacade(ground, h, c, at, part, y, style, tone, seed) {
+  const [u,, w, d, floors] = part
+  if (!ground.net || w < 4.4 || style === 3) return 0
+  const gap = (x, side, offset = 0) => ground.net.near(...at(u + x, side * (d / 2 + offset))).gap
+  const side = gap(0, 1) < gap(0, -1) ? 1 : -1
+  if (gap(0, side) > 8.5) return 0
+  const add = (x, height, out, l, t, depth, colour, finish, underside = false) => {
+    const [px, pz] = at(u + x, side * (d / 2 + out))
+    // boxUnit omits its base. Turn the soffit 180 degrees around X so
+    // the closed face points down, retaining positive winding.
+    const sign = underside ? -1 : 1
+    c.fine.add(px, y + height + (underside ? t : 0), pz, l, sign*t, sign*depth,
+      h.yaw, colour, [seed, 0, finish, 0])
+  }
+  const pale = tone.clone().lerp(C(0xd5cfb7), .38)
+  if (style === 2) {
+    // Exposed poured concrete frame on the unfinished houses.
+    for (const x of [w / 2 - .15, .15 - w / 2])
+      add(x, 0, .014, .29, floors * STOREY, .113, pale, 0)
+    for (let i = 1; i <= floors; i++)
+      add(0, i * STOREY - .24, .059, w, .225, .116, pale, 0)
+    return 0
+  }
+  if (floors < 2 || h.id % 5 === 0) return 0
+  const count = max(1, floor((w - .7) / 2.55))
+  const span = min(w - .27, count % 2 ? 3.22 : w / count + 2.06)
+  // Check the ends and middle against the actual road curve.
+  if ([-.5, 0, .5].some(t => gap(span * t, side, .82) < .45)) return 0
+  const iron = C(h.id % 3 ? 0x353b3a : 0x5a4835)
+  const edge = span / 2 - .078, n = Math.ceil(edge * 2 / .239)
+  add(0, STOREY - .177, .381, span, .182, .867, pale, 0)
+  add(0, STOREY - .209, .392, span - .125, .044, .793, iron, 6, true)
+  for (const x of [-edge, edge]) {
+    add(x, STOREY + .952, .367, .058, .068, .775, iron, 6)
+    add(x, STOREY + .102, .367, .036, .038, .754, iron, 6)
+    add(x, STOREY, .385, .036, .977, .036, iron, 6)
+  }
+  for (let i = 0; i <= n; i++) {
+    const t = i === 0 || i === n ? .061 : .027
+    add(edge * (2 * i / n - 1), STOREY, .746, t, .984, t, iron, 6)
+  }
+  add(0, STOREY + .105, .746, span - .12, .034, .045, iron, 6)
+  add(0, STOREY + .956, .746, span - .06, .068, .071, iron, 6)
+  return side > 0 ? 4 : 8
+}
 
 export function homeStyle(h) {
   const r = rng(h.id * 7919 + 17)
@@ -465,7 +565,7 @@ export class Village {
       out = side * (d / 2)
     const [dx, dz] = at(parts[0][0], out + side * 0.03),
       door = C([0x5a3a20, 0x33464c, 0x6d4c2b, 0x7c2f22][floor(r() * 4)]).multiplyScalar(0.8)
-    c.box.a[entryFlag] = side > 0 ? 3 : 2
+    c.box.a[entryFlag] = (side > 0 ? 3 : 2) + roadsideFacade(ground, h, c, at, parts[0], y, style, tone, seed)
     c.fine.add(dx, y, dz, 1.35, 2.35, 0.1, h.yaw, door, [seed, 0, 5, 0])
     c.fine.add(dx, y + 2.35, dz, 1.61, 0.12, 0.23, h.yaw, foot, [seed, 0, 1, 0])
     if (style !== 2) {
