@@ -33,8 +33,8 @@ export const landmarks = [
     en: 'Al Nafiah market',
     trust: 'pin',
     note: [
-      'خذ يمين الدكان المقابل للبوابة إلى التالقة. بعد الدكاكين انزل أربع درجات إلى الكرسيين. التف حول بيت الطايف للوصول إلى المطل الزاوي قيد الإنشاء. المخطط تقريبي.',
-      'Pass right of the shop facing the gate toward the fig. Beyond the shops, descend four steps to two chairs. Round Taif House to reach the unfinished L-shaped lookout. Layout approximate.',
+      'خذ يمين الدكان المقابل للبوابة إلى التالقة. بعد الدكاكين انزل أربع درجات إلى المقعدين الخشبيين. التف حول بيت الطايف للوصول إلى المطل الزاوي قيد الإنشاء. المخطط تقريبي.',
+      'Pass right of the shop facing the gate toward the fig. Beyond the shops, descend four steps to the timber benches. Round Taif House to reach the unfinished L-shaped lookout. Layout approximate.',
     ],
   },
   {

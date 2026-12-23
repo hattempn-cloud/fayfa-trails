@@ -23,7 +23,10 @@ export const K = {
   enamel: 16,
   aged: 17,
   plank: 18,
-  pebble: 21,
+  litSign: 19,
+  led: 20,
+  basket: 21,
+  pebble: 22,
 }
 const vertexHead = 'attribute vec3 aFinish;attribute vec3 color;varying vec3 vFinish;varying vec3 vPaint;\n'
 const head = `
@@ -33,6 +36,9 @@ uniform sampler2D uSouqWall;
 uniform sampler2D uSouqWallN;
 uniform sampler2D uSouqPave;
 uniform sampler2D uSouqPaveN;
+#ifdef MARKET_LIGHT_GRID
+ uniform highp sampler2D uCourtLights;
+#endif
 `
 const color = `
  float kind=floor(vFinish.z+.5);vec2 st=vFinish.xy;
@@ -132,7 +138,11 @@ const color = `
   tone=texture2D(uSigns,st).rgb;
   float gild=smoothstep(.15,.68,tone.r);
   shine=.06+.36*gild;
-  emit=tone*gild*(.043+uNight*.6);
+  emit=tone*gild*(.043+uNight*.105);
+  // Blue-white backlight behind the cut metal script, with a broader penumbra.
+  float rim=textureLod(uSigns,st,3.2).r+.64*textureLod(uSigns,st,4.5).r;
+  emit+=vec3(.36,.452,1.)*max(.0,rim-.093)*(1.-gild)*1.68*uNight;
+  emit+=vec3(.021,.017,.028)*uNight*(1.-gild);
  }else if(kind<16.5){
   // Painted sheet metal, sun-faded and chipped here and there.
   vec4 wear=texture2D(uNoise,st*vec2(.83,.31)+.13);
@@ -149,7 +159,7 @@ const color = `
   vec3 chalk=texture2D(uStucco,uv*1.63).rgb/vec3(.2747,.2261,.156);
   float n=.67*n1.a+.22*n2.g+.11*texture2D(uNoise,uv*13.).a;
   float h=vW.y-1618.62;
-  float boundary=.427+.115*exp(-.78*max(h,0.))+.032*sin(h*1.37);
+  float boundary=.524+.062*exp(-.78*max(h,0.))+.032*sin(h*1.37);
   float exposed=1.-smoothstep(boundary-.018,boundary+.016,n);
   vec3 render=tone*mix(vec3(1.),chalk,.62)*(.59+.78*n1.r+.17*n2.a);
   vec3 base=mix(vec3(dot(slate,vec3(.3,.59,.11))),slate,.6)*vec3(.93,.84,.75)*mix(.64,1.41,n2.a);
@@ -157,7 +167,29 @@ const color = `
   dent=.995-.39*(1.-smoothstep(.002,.024,abs(n-boundary)));
   bumps=mix((n2.ar-.5)*.27,stoneNormal.xy*1.16,exposed);
   tone*=.63+.37*smoothstep(-.02,1.25,h);
- }else if(kind>20.5){
+ }else if(kind<18.5){
+  // Long grain on individual sawn boards, including end splits.
+  float swirl=texture2D(uNoise,st*vec2(.094,.79)).a;
+  vec2 grain=vec2(st.x*.096,st.y*2.61+swirl*.126);
+  vec3 layers=texture2D(uNoise,grain).rgb;
+  float split=texture2D(uNoise,grain*vec2(2.45,3.7)).a;
+  tone*=(.52+.79*layers.r+.19*split)*mix(1.,.52,smoothstep(.78,.93,split));
+  bumps=vec2((layers.g-.5)*.07,(split-.5)*.25);
+  shine=.046;
+ }else if(kind<19.5){
+  tone=texture2D(uSigns,st).rgb;
+  emit=tone*(.185+.19*uDusk+.47*uNight);
+ }else if(kind<20.5){
+  emit=tone*(.17+uDusk*.41+uNight*1.98);
+ }else if(kind<21.5){
+  // Woven palm fibre, with a bright source visible in the gaps.
+  float weft=sin(st.y*171.+sin(st.x*201.)*.76);
+  float warp=cos(st.x*201.06+st.y*8.);
+  float gap=smoothstep(-.38,.27,weft)*smoothstep(-.54,.23,warp);
+  gap=mix(gap,.286,smoothstep(.061,.47,length(fwidth(st))));
+  tone*=.7+.25*weft+.16*warp;
+  emit=(vec3(.38,.127,.025)+vec3(3.4,2.12,1.04)*gap)*(.32*uDusk+.82*uNight)*(.45+.55*exp(-st.y*4.));
+ }else{
   // White quartz pebbles pressed into a strip of mortar.
   vec2 q=st*vec2(19.,21.),cell=floor(q),near=vec2(9.);float who=0.;vec2 to=vec2(0.);
   for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){
@@ -172,20 +204,23 @@ const color = `
   tone=mix(vec3(.085,.075,.064),tone*(.55+.5*who)*(.8+.35*a1.a),round);
   bumps=-to*.9*round*(1.-far);
   dent=mix(.6,1.,round);
- }else{
-  // Long grain on individual sawn boards, including end splits.
-  float swirl=texture2D(uNoise,st*vec2(.094,.79)).a;
-  vec2 grain=vec2(st.x*.096,st.y*2.61+swirl*.126);
-  vec3 layers=texture2D(uNoise,grain).rgb;
-  float split=texture2D(uNoise,grain*vec2(2.45,3.7)).a;
-  tone*=(.52+.79*layers.r+.19*split)*mix(1.,.52,smoothstep(.78,.93,split));
-  bumps=vec2((layers.g-.5)*.07,(split-.5)*.25);
-  shine=.046;
  }
  if(kind==3. && vW.x < -10. && vW.x > -32.){
    float d=length(max(abs(vW.xz-vec2(-21.8,79.7))-vec2(3.15,3.4),0.));
-   float f=min(length(vW.xz-vec2(-13.34,82.03)),length(vW.xz-vec2(-14.88,82.04)));
-   tone*=1.-.47*exp(-2.74*d)-.39*exp(-2.88*f*f);
+   float f=min(length(vW.xz-vec2(-12.49,82.98)),length(vW.xz-vec2(-14.73,82.62)));
+   // Short contact shadows at the house, masonry return and furniture.
+   vec2 g1=max(abs(vW.xz-vec2(-12.49,82.98))-vec2(.73,.254),0.);
+   vec2 g2=max(abs(vW.xz-vec2(-14.73,82.62))-vec2(.93,.26),0.);
+   float base=min(d,length(max(abs(vW.xz-vec2(-18.302,76.08))-vec2(.857,.725),0.)));
+   float foot=min(length(vW.xz-vec2(-17.73,83.76))-.75,length(vW.xz-vec2(-11.07,76.77))-.53);
+   float ledge=length(max(abs(vW.xz-vec2(-12.58,82.31))-vec2(1.16,1.48),0.));
+   if(vW.y<1618.69)base=min(base,ledge);
+   float edge=min(max(foot,0.),base);
+   tone*=1.-.44*exp(-2.82*edge)-.203*exp(-13.1*edge);
+   tone*=1.-.52*exp(-5.*min(dot(g1,g1),dot(g2,g2)));
+   tone*=1.-.25*exp(-2.88*f*f);
+   float shadow=min(abs(vW.z-72.69),abs(vW.z-86.78));
+   tone*=1.-.41*exp(-2.54*shadow);
  }
  // Ambient visibility around the two basalt plinths, in the shop recess
  // and under the upper house. This survives the mobile no-SSAO preset.
@@ -235,15 +270,70 @@ const light = `
   sk=mix(vec3(dot(sk,vec3(.3,.59,.11))),sk,.4);
   outgoingLight+=sk*shine*(.02+.16*fk)*(1.+1.6*uRain);
  }
+ #ifdef MARKET_LIGHT_GRID
+ if(uDusk>.07){
+   // Lamp positions are indexed by surface location. Approaching a corner
+   // never switches off the distant end of the passage.
+   vec3 N=inverseTransformDirection(normal,viewMatrix);
+   ivec2 cell=ivec2(clamp(floor((vW.xz-vec2(-74.,54.))*.5),vec2(0.),vec2(63.,27.)));
+   float lit=0.;
+   for(int i=0;i<8;i++){
+     vec4 source=texelFetch(uCourtLights,ivec2(cell.x*8+i,cell.y),0);
+     if(source.w==0.)break;
+     vec3 L=source.xyz-vW;
+     float d=dot(L,L);
+     vec3 dir=L*inversesqrt(.001+d);
+     float cosL=max(dot(N,dir),0.);
+     float down=smoothstep(-.41,.93,dir.y);
+     lit+=source.w*(.094+cosL)*(.49+down)*max(0.,1.-d/50.)/(.59+d);
+   }
+   // Recessed uplights graze the basalt and the flagstones.
+   vec2 local=mat2(.16725,.98591,-.98591,.16725)*delta;
+   vec3 dp=vec3(abs(local.x)-2.06,vW.y-1620.6,local.y-.4);
+   float spread=.073+.13*max(dp.y,0.);
+   lit+=2.25*exp(-dot(dp.xz,dp.xz)/spread)/(1.+dp.y*dp.y);
+   vec3 wash=vec3(local.x-4.74,vW.y-1619.46,min(abs(local.y+4.905),abs(local.y+9.04)));
+   lit+=1.87*exp(-dot(wash,wash)*4.7);
+   vec3 spill=vec3(1.,.68,.435)*(3.19*lit/(1.+lit*1.13));
+   if(vW.x < -10. && vW.x > -32.){
+     // Deeper shadow above the timber arms and by the steps.
+     float height=vW.y-1618.62;
+     float above=smoothstep(2.43,5.82,height);
+     spill*=.87-.57*above;
+     if(kind==17. || kind==6.)spill*=.69;
+   }
+   outgoingLight+=diffuseColor.rgb*(spill+vec3(.047,.034,.023))*uDusk;
+ }
+ #endif
  outgoingLight+=emit;
+ #ifndef MARKET_LIGHT_GRID
  // The lamps in the photographs are a warm white. The shared street lamp is
  // amber, so its colour is brought back here before it is added.
  diffuseColor.rgb*=mix(vec3(1.),vec3(.74,1.,1.62),uDusk)*(kind==11.?.2:kind==3.?.72:1.);
+ #endif
 `
-export function kitMaterial(signs) {
+// Static 2 m light cells keep the night market independent of the eight
+// mobile road-light slots. One RGBA32F texel per nearby luminaire.
+function lightCells(lamps){
+  const values=new Float32Array(512*28*4)
+  for(let j=0;j<28;j++)for(let i=0;i<64;i++){
+    const x=-73+i*2,z=55+j*2,near=[]
+    for(const {position:p,power=1} of lamps){
+      const d=(p.x-x)**2+(p.z-z)**2
+      if(d<80)near.push({d,p,power})
+    }
+    near.sort((a,b)=>a.d-b.d)
+    near.slice(0,8).forEach(({p,power},n)=>values.set([p.x,p.y,p.z,power],(j*512+i*8+n)*4))
+  }
+  const t=new T.DataTexture(values,512,28,T.RGBAFormat,T.FloatType)
+  t.needsUpdate=true
+  return t
+}
+export function kitMaterial(signs,lamps=null) {
   return earth(
     'kit',
     {
+      defines:lamps?'#define MARKET_LIGHT_GRID\n':'',
       vertexHead,
       vertex: 'vFinish=aFinish;vPaint=color;',
       head,
@@ -256,7 +346,7 @@ export function kitMaterial(signs) {
       metal: 'shine*.4',
     },
     { side: T.DoubleSide, vertexColors: false },
-    { uSigns: { value: signs } }
+    { uSigns: { value: signs }, uCourtLights:{value:lamps?lightCells(lamps):null} }
   )
 }
 const col = (c) => (c?.isColor ? c : C(c))

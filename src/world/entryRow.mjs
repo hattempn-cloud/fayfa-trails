@@ -23,29 +23,60 @@ export function paintRow(g) {
     g.restore()
   }
   row(0, 267, '#dca269', (w, label) => {
-    const light = g.createRadialGradient(w / 2, 4, 7, w / 2, 4, 146)
-    light.addColorStop(0, '#ffd599')
-    light.addColorStop(1, '#dca269')
+    const light = g.createRadialGradient(w / 2, 23, 12, w / 2, 27, 141)
+    light.addColorStop(0, '#fff4db')
+    light.addColorStop(.62, '#f8d5a5')
+    light.addColorStop(1, '#c88f5b')
     g.fillStyle = light
     g.fillRect(0, 0, w, 128)
-    label('رواق', 44, 52, '#59301b')
-    g.fillRect(16, 82, w - 32, 1.6)
-    for (const d of [-1, 0, 1]) {
-      const x = w / 2 + d * 43
+    g.fillStyle = '#633523'
+    g.font = 'bold 64px "Traditional Arabic","Arabic Typesetting",Cairo,serif'
+    g.fillText('رِواق', w / 2, 35, 189)
+    label('للميفا والأكلات الشعبية', 76, 13.6, '#59301b')
+    for (let x = 4; x < w - 4; x += 7) {
+      g.fillRect(x, 3, 4, 2)
+      g.fillRect(x, 122, 4, 2)
+    }
+    for (const side of [-1, 1]) {
+      const x = w/2 + side*81
+      g.fillRect(x, 76, side*42, 1.3)
+      g.fillRect(w/2 + side*23, 92, 1, 20)
       g.beginPath()
-      g.moveTo(x, 93)
-      g.lineTo(x + 8, 101)
-      g.lineTo(x, 109)
-      g.lineTo(x - 8, 101)
+      g.arc(x, 76.5, 2, 0, PI*2)
       g.fill()
     }
+    // Coffee pot, platter and earthenware jar beneath the subheading.
+    const symbol = (x, points) => {
+      g.beginPath()
+      for (const [a,b] of points) g.lineTo(w/2+x+a,101+b)
+      g.closePath()
+      g.fill()
+    }
+    symbol(-44,[[-5,7],[-3,-2],[-11,-7],[-4,-5],[0,-12],[3,-5],[8,-6],[6,1],[4,2],[6,7],[2,10],[-2,10]])
+    symbol(0,[[-14,1],[-4,-3],[0,-8],[5,-3],[14,1],[8,7],[-8,7]])
+    symbol(44,[[-4,-10],[4,-10],[4,-6],[9,-3],[6,8],[-6,8],[-9,-3],[-4,-6]])
+    g.fillStyle = '#f2cd9f'
+    g.fillRect(w/2-12,103,24,1.3)
+    g.fillRect(w/2+37,100,14,1.7)
   })
   row(1, 336, '#bea382', (w, label) => {
     for (let i = 0; i < 75; i++) {
       g.fillStyle = i % 3 ? '#623f2511' : '#fff6cf23'
       g.fillRect(i * 97 % w, i * 47 % 128, 40 + i, 1.5)
     }
-    label('لذائذ', 60, 97, '#211711')
+    const light = g.createRadialGradient(w/2,12,10,w/2,12,182)
+    light.addColorStop(0,'#ffe5a0c4')
+    light.addColorStop(1,'#be963400')
+    g.fillStyle=light
+    g.fillRect(0,0,w,128)
+    for(let j=0;j<340;j++){
+      g.fillStyle=j%4?'#4a270d1c':'#fff1cb88'
+      g.fillRect(j*37%w,j*j*19%127,2+j%7,j%5)
+    }
+    g.shadowColor='#432e208f'
+    g.shadowOffsetY=4
+    g.shadowBlur=4
+    label('لذائذ', 62, 97, '#211711')
   })
   row(2, 233, '#f2d8bd', (w, label) => {
     g.strokeStyle = '#9c6147'
@@ -106,9 +137,23 @@ export function entryRow(m, signUv) {
   border(-13.69, -1.11, 3.141, .057)
   board(-3.18, 2.477, 1.21, .58, 0)
   board(-7.08, 2.478, 1.375, .524, 1)
-  k.box(-3.18, 3.087, .119, .28, .062, .231, iron, K.iron)
-  k.box(-3.18, 3.066, .155, .238, .024, .124, 0xffda9a, K.glow)
-  light(-3.18, 3.012, .29)
+  for(const x of [-3.18,-7.08]){
+    k.box(x,3.119,.037,.13,.117,.084,iron,K.iron)
+    k.box(x,3.117,.182,.060,.046,.263,iron,K.iron)
+    k.box(x,3.09,.276,.354,.044,.184,iron,K.iron,{skip:'u'})
+    k.box(x,3.076,.278,.302,.017,.15,x===-3.18?0xffe1b8:0xffdb98,K.led,{skip:'u'})
+    light(x,3.075,.369)
+  }
+  // Flush rectangular plates with a recessed circular light at pavement
+  // level. Keep both clear of the folding shutters and the shop entrances.
+  for(const x of [-4.99,-9.04]){
+    const width=x===-4.99?.168:.29
+    k.box(x,.015,.019,width,.207,.054,0xb3b2a6,K.iron)
+    k.rod([x,.127,.042],[x,.127,.062],.055,0x554e42,K.iron,16,.049)
+    k.rod([x,.127,.061],[x,.127,.068],.042,0xeff5fc,K.led,16,.001)
+    for (const side of [-1,1])
+      k.rod([x+side*width*.39,.192,.044],[x+side*width*.39,.192,.052],.006,iron,K.iron,5,.004)
+  }
   // A black wall lantern tied to a crosspiece between the open shops.
   const lx = -5.22
   k.box(lx, -.38, -.111, .19, 3.91, .244, masonry, K.rubble)
@@ -171,7 +216,7 @@ export function entryRow(m, signUv) {
     k.rod([x,2.513,.189], [x,3.166,.935], .065, beam, K.bark, 7)
     k.rod([x,3.192,1.147], [x,2.862,1.147], .014, iron, K.iron)
     k.lathe(x, 2.514, 1.147, [[.025,0],[.078,.065],[.046,.228]], 0xffcc87, K.glow, 12)
-    k.lathe(x, 2.54, 1.147, [[.19,0],[.194,.048],[.14,.228],[.051,.34],[.01,.361]], 0xbe8851, K.weave, 18)
+    k.lathe(x, 2.54, 1.147, [[.19,0],[.194,.048],[.14,.228],[.051,.34],[.01,.361]], 0xbe8851, K.basket, 18)
     for (let j=0;j<4;j++) {
       const r = .194 - j * .014
       k.lathe(x, 2.58 + .044*j, 1.147, [[r,0],[r,.013]], beam, K.wood, 18)

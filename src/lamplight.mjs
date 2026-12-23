@@ -82,6 +82,7 @@ vec3 lampDiffuse(vec3 p,vec3 N,vec3 albedo,float metal){
      }
      rgb+=led*beamsPower()*min(.81,rivals*.7)*(albedo*1.2+.022);
    }
+   #ifndef MARKET_LIGHT_GRID
    if(distance(p,cameraPosition)<93.){
     for(int i=0;i<8;i++){
      if(uLamps[i].y==-15000.)break;
@@ -94,6 +95,7 @@ vec3 lampDiffuse(vec3 p,vec3 N,vec3 albedo,float metal){
      rgb+=amber*(albedo*max(.0,dot(dir,N))+(.068+metal*.38)*spec)*att*158.*uDusk;
     }
    }
+   #endif
  }
  return rgb;
 }
