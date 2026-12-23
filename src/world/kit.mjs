@@ -54,6 +54,8 @@ const color = `
   tone*=(.55+.85*grain)*(.86+.28*fract(plank*.618));
   float w=fwidth(st.x/.16);
   tone*=1.-.55*smoothstep(.47-w,.49,seam)*(1.-smoothstep(.3,.9,w));
+  // Sun-bleached and stained timber instead of one saturated orange.
+  tone=mix(vec3(dot(tone,vec3(.3,.59,.11))),tone,.72+.16*a1.r)*(.84+.3*a0.a);
  }else if(kind<3.5){
   vec2 q=vW.xz*1.5+.18*(texture2D(uNoise,vW.xz*.11).rg-.5);
   vec2 f=flags(q);float w=fwidth(q.x)+fwidth(q.y);
@@ -98,7 +100,9 @@ const light = `
  if(shine>0.){
   vec3 nk=normalize(normal*mat3(viewMatrix)),ek=normalize(vW-cameraPosition),rk=reflect(ek,nk);
   float fk=pow(1.-max(0.,dot(-ek,nk)),4.);
-  outgoingLight+=skyTint(vec3(rk.x,abs(rk.y),rk.z))*shine*(.02+.16*fk)*(1.+1.6*uRain);
+  vec3 sk=skyTint(vec3(rk.x,abs(rk.y),rk.z));
+  sk=mix(vec3(dot(sk,vec3(.3,.59,.11))),sk,.4);
+  outgoingLight+=sk*shine*(.02+.16*fk)*(1.+1.6*uRain);
  }
  outgoingLight+=emit;
 `
@@ -172,11 +176,13 @@ export class Kit {
       ]
     const face = (a, b, cc, dd, nx, ny, nz, u0, v0, u, v) => {
       const N = [c * nx + si * nz, ny, -si * nx + c * nz]
+      // Boards run along the longer side, so beams are not cut into blocks.
+      const t = kind === K.wood && u > v ? (p, q) => [v0 + q, u0 + p] : (p, q) => [u0 + p, v0 + q]
       const k = [
-        this.v(...a, ...N, paint, u0, v0, kind),
-        this.v(...b, ...N, paint, u0 + u, v0, kind),
-        this.v(...cc, ...N, paint, u0 + u, v0 + v, kind),
-        this.v(...dd, ...N, paint, u0, v0 + v, kind),
+        this.v(...a, ...N, paint, ...t(0, 0), kind),
+        this.v(...b, ...N, paint, ...t(u, 0), kind),
+        this.v(...cc, ...N, paint, ...t(u, v), kind),
+        this.v(...dd, ...N, paint, ...t(0, v), kind),
       ]
       this.i.push(k[0], k[1], k[2], k[0], k[2], k[3])
     }

@@ -51,7 +51,7 @@ export async function loadSurfaces(phone = false, race = true) {
   branchGeometry = collection.branches
   const tex = new T.TextureLoader()
   const jobs = Object.entries({ ...surfaces, ...plants }).map(async ([key, [src, srgb]]) => {
-    if (race && key.startsWith('slate')) return
+    if (race && /^(slate|talqah)/.test(key)) return
     const t = await tex.loadAsync(src)
     if (phone) phoneTexture(t, key)
     t.name = key

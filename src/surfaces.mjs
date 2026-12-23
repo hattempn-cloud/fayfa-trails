@@ -16,6 +16,8 @@ import amonsoon from '../assets/materials/monsoon.webp'
 import amorning from '../assets/materials/morning.webp'
 import arain from '../assets/materials/rain.webp'
 import adusk from '../assets/materials/dusk.webp'
+import figBark from '../assets/flora/talqah.webp'
+import figBarkN from '../assets/flora/talqahN.webp'
 import slate from '../assets/materials/slate_Diffuse.jpg'
 import slateN from '../assets/materials/slate_nor_gl.jpg'
 
@@ -40,4 +42,6 @@ export const surfaces = {
   morning: [amorning, false],
   rain: [arain, false],
   dusk: [adusk, false],
+  talqah: [figBark, true],
+  talqahN: [figBarkN, false],
 }

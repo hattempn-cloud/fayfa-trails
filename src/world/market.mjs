@@ -17,11 +17,9 @@ import {
   makeCanvas,
   clamp,
 } from '../core.mjs'
-import { maps } from '../materials.mjs'
-import { models } from '../branches.mjs'
-import { lam } from '../light.mjs'
 import { Kit, K, kitMaterial } from './kit.mjs'
 import { unfinished } from './unfinished.mjs'
+import { plantFig } from './fig.mjs'
 import { gateApron } from './gateApron.mjs'
 import { entryPassage } from './entryPassage.mjs'
 import { basaltGate, paintPlaque } from './basaltGate.mjs'
@@ -969,128 +967,9 @@ export class Market {
     }
     line([-8.3,A+3.46,77.5],[-9.48,A+3.09,81.83],.29,9)
   }
-  // The old fig (Ficus vasta, talqah): fused stems, buttress roots over the
-  // paving and a wide low crown. Its true dimensions are not documented.
   fig() {
-    const k = new Kit(),
-      r = rng(3331),
-      { x, z, y } = tree,
-      bark = C(0xb49673)
-    for (let i = 0; i < 6; i++) r()
-    k.frame(x, y + 0.3, z)
-    const ends = []
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * TAU + r() * 0.4,
-        lean = 0.45 + r() * 0.5,
-        rr = 0.42 + r() * 0.26
-      const pts = []
-      // Continue the same stems through the opening into the lower storey.
-      for(let j=0;j<10;j++) {
-        const v=j/10, offset=(1-v), radius=.89+.27*v+.06*sin(PI*v*2)
-        const phase=a-.38*offset
-        pts.push([
-          (tree.base.x-x)*offset+radius*cos(phase),
-          (tree.base.y-y-.77)*offset-.35*v,
-          (tree.base.z-z)*offset+radius*sin(phase)*(.79+.21*v),
-          rr*(1.35-.47*offset+.26*offset**5)
-        ])
-      }
-      for (let q = 0; q <= 6; q++) {
-        const t = q / 6
-        pts.push([
-          cos(a + t * 0.5) * (0.92 * (1 - t) ** 1.6 + 0.24 + lean * t * t * 1.5),
-          t * 3.4 - 0.35,
-          sin(a + t * 0.5) * (0.92 * (1 - t) ** 1.6 + 0.24 + lean * t * t * 1.5),
-          rr * (1.35 - 0.62 * t),
-        ])
-      }
-      k.tube(pts, bark, K.bark, 9)
-      const top = pts.at(-1)
-      // Two or three heavy limbs from each stem.
-      for (let b = 0; b < 2; b++) {
-        const g = a + (b - 0.5) * 0.75 + (r() - 0.5) * 0.4,
-          reach = 4.8 + r() * 3.7,
-          up = 1.24 + r() * 2.67
-        const limb = []
-        for (let q = 0; q <= 6; q++) {
-          const t = q / 6
-          limb.push([
-            top[0] + cos(g) * reach * t + sin(t * 7 + b) * 0.16,
-            top[1] + up * (1 - (1 - t) ** 1.7),
-            top[2] + sin(g) * reach * t + cos(t * 6 + i) * 0.16,
-            top[3] * 0.86 * (1 - 0.8 * t),
-          ])
-        }
-        k.tube(limb, bark, K.bark, 7)
-        ends.push(limb.at(-1), limb[4])
-        const mid = limb[3],
-          h = g + (r() < 0.5 ? 0.7 : -0.7)
-        const twig = [0, 1, 2, 3].map((q) => [
-          mid[0] + cos(h) * q * 0.95,
-          mid[1] + q * 0.62,
-          mid[2] + sin(h) * q * 0.95,
-          mid[3] * 0.62 * (1 - q * 0.24),
-        ])
-        k.tube(twig, bark, K.bark, 6)
-        ends.push(twig.at(-1))
-      }
-    }
-    // Roots follow the street-level rocks behind the cafe.
-    k.frame(tree.base.x,tree.base.y+.135,tree.base.z)
-    for (let i = 0; i < 17; i++) {
-      const a = (i / 17) * TAU + r() * 0.24,
-        reach = 1.12 + r() * .45
-      let g = a
-      const pts = []
-      let px = cos(a) * 0.85,
-        pz = sin(a) * 0.85
-      for (let q = 0; q <= 8; q++) {
-        const t = q / 8
-        pts.push([
-          px,
-          0.42 * (1 - t) ** 2.6 - 0.02 - t * 0.12 - (hypot(px, pz) > 3.2 ? 0.17 : 0),
-          pz*.73,
-          0.27 * (1 - t) ** 0.9 + 0.035,
-        ])
-        g += (r() - 0.5) * 0.62
-        px += (cos(g) * reach) / 8
-        pz += (sin(g) * reach) / 8
-      }
-      k.tube(pts, bark, K.bark, 7, 0.82)
-    }
-    this.group.add(k.mesh(this.material))
-    this.solids.disc(x, z, 1.45, y - 1, y + 5)
-    const kind = models()[0]
-    const leaves = lam('herb', {
-      map: maps.leaves0,
-      side: T.DoubleSide,
-      alphaTest: 0.27,
-    })
-    leaves.shadowSide = T.DoubleSide
-    const crown = new T.InstancedMesh(kind.branches, leaves, ends.length + 14),
-      m = new T.Matrix4(),
-      e = new T.Euler(),
-      q = new T.Quaternion()
-    let n = 0
-    const put = (px, py, pz, w, h) => {
-      m.compose(
-        V(x + px, y + 0.3 + py - h * 0.62, z + pz),
-        q.setFromEuler(e.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3)),
-        V(w, h, w)
-      )
-      crown.setMatrixAt(n, m)
-      crown.setColorAt(n++, C(0x9fb983).multiplyScalar(0.8 + r() * 0.4))
-    }
-    for (const p of ends) put(p[0], p[1] + 0.5, p[2], 4.6 + r() * 1.6, 3.6 + r())
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU
-      put(cos(a) * (1.4 + r() * 4), 7.6 + r() * 1.4, sin(a) * (1.4 + r() * 4), 5.4, 4.2)
-    }
-    crown.count = n
-    crown.castShadow = crown.receiveShadow = true
-    crown.computeBoundingSphere()
-    this.crown = crown
-    this.group.add(crown)
+    this.crown = plantFig(this.group)
+    this.solids.disc(tree.x, tree.z, 1.45, tree.y - 1, tree.y + 5)
   }
   update(eye) {
     const d = hypot(eye.x + 2, eye.z - 81)

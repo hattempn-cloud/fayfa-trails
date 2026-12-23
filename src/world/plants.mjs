@@ -5,6 +5,7 @@ import { groundMeshes } from '../botany.mjs'
 import { U, lam } from '../light.mjs'
 import { meshGeometry } from '../core.mjs'
 import { flora } from '../../assets/blender/flora.mjs'
+import { plantGeometry } from './sculpted.mjs'
 import { HX, HZ, CELL, W } from './ground.mjs'
 // Deterministic planting by 64 m squares. Tree density follows the land
 // cover classes and greenness; nothing grows on roads, yards or roofs.
@@ -94,12 +95,20 @@ export class Plants {
     // The Blender palette is linear. Each species uses a single instanced draw.
     const shrub = lam('herb', { side:T.DoubleSide })
     this.extras = flora.map(({positions, indices, colors, normals, name}, i) => {
-      const geo = meshGeometry(positions, indices, colors, null, normals)
+      const geo = i === 2 ? plantGeometry('Coffee') : meshGeometry(positions, indices, colors, null, normals)
       const pool = new Pool(geo, shrub, [860,112,84][i], i>0)
       pool.mesh.name = name
       return pool
     })
-    for (const p of [...this.bark, ...this.leaf, ...this.far, ...this.low, ...this.extras]) this.group.add(p.mesh)
+    // Turf and loose stones along the road edge, from blender/verge.py.
+    const mineral = lam('')
+    this.edge = [['Turf clump',1500],['Dry clump',620],['Stone A',150],['Stone B',150],['Stone C',150]].map(([name,n],i) => {
+      const pool = new Pool(plantGeometry(name), i<2 ? shrub : mineral, n, i>1)
+      pool.mesh.name = name
+      return pool
+    })
+    this.margins = new Map()
+    for (const p of [...this.bark, ...this.leaf, ...this.far, ...this.low, ...this.extras, ...this.edge]) this.group.add(p.mesh)
     this.configure(level)
     this.last = new T.Vector3(1e9, 0, 0)
     this.lastLow = new T.Vector3(1e9, 0, 0)
@@ -226,7 +235,7 @@ export class Plants {
       const verge=gap<2.65, bench=g.softAt(x,z,0)
       const stand=.58*noise(x*.38,z*.38)+.42*noise(x*.11,z*.11)
       if(rand()>(verge ? .33 : .19+.1*bench)+stand*.64) continue
-      const u=rand(), type=bench>.53&&gap>3&&stand>-.2&&u<.23?2:u>.96&&gap>.94?1:0
+      const u=rand(), type=bench>.53&&gap>3&&stand>-.2&&u<.23?2:u>.984&&gap>.94?1:0
       const y=g.soil(x,z), d=type===2?.37:.2
       if(abs(g.soil(x+d,z)-g.soil(x-d,z))>d*1.9 || abs(g.soil(x,z+d)-g.soil(x,z-d))>d*1.9) continue
       const size=(.61+.63*rand())*(verge&&type===0 ? .73 : 1)
@@ -235,6 +244,39 @@ export class Plants {
     a = new Float32Array(out)
     this.turf.set(key, a)
     if (this.turf.size > 900) this.turf.delete(this.turf.keys().next().value)
+    return a
+  }
+  // Short grass and stones between the kerb and the foot of a wall. Only
+  // nearby squares are needed. Nothing here reaches onto the asphalt.
+  margin(i, j) {
+    const key = i * 65536 + j
+    let a = this.margins.get(key)
+    if (a) return a
+    const rand = rng(hash(i, j, 131)), g = this.ground, hit = {}, out = []
+    for (let k = 0; k < 1500; k++) {
+      const x = (i + rand()) * GRASS, z = (j + rand()) * GRASS,
+        pick = rand(), size = rand(), yaw = rand() * TAU, tone = rand()
+      if (!g.inside(x, z, 12) || (abs(x - 8) < 79 && abs(z - 82) < 40)) continue
+      const node = floor((z + HZ) / CELL + 0.5) * W + floor((x + HX) / CELL + 0.5)
+      if (g.yard[node] > 20 || g.gap[node] < -1 || g.gap[node] > 6) continue
+      const gap = g.net.near(x, z, hit).gap
+      if (gap < 0.5 || gap > 4.2) continue
+      const patch = noise(x * 0.55, z * 0.55) * 0.6 + noise(x * 0.13, z * 0.13) * 0.4
+      const rocky = noise(x * 0.09 + 40, z * 0.09)
+      let kind = -1
+      if (pick < 0.03 + 0.05 * max(0, rocky) && gap > 0.95) kind = 2 + floor(tone * 3)
+      else if (pick > 0.36 - patch * 0.5 + 0.12 * max(0, gap - 1.9)) kind = tone < 0.24 + 0.3 * rocky ? 1 : 0
+      if (kind < 0) continue
+      const y = g.soil(x, z), d = 0.17
+      if (abs(g.soil(x + d, z) - g.soil(x - d, z)) > 0.36 || abs(g.soil(x, z + d) - g.soil(x, z - d)) > 0.36) continue
+      // Growth is shorter where wheels run off the edge.
+      const s = kind < 2 ? (0.62 + 0.62 * size) * min(1, 0.55 + 0.4 * gap) : 0.1 + 0.27 * size * size * min(1.5, gap)
+      out.push(x, y - (kind < 2 ? 0.012 : s * 0.16), z, s, s * (0.86 + 0.3 * tone), yaw, floor(size * tints.length),
+        kind < 2 ? 0.66 + 0.42 * tone : 0.8 + 0.4 * tone, kind)
+    }
+    a = new Float32Array(out)
+    this.margins.set(key, a)
+    if (this.margins.size > 260) this.margins.delete(this.margins.keys().next().value)
     return a
   }
   update(eye) {
@@ -299,7 +341,20 @@ export class Plants {
               this.low[kind].put(o, k)
             }
           }
-      for (const p of [...this.low,...this.extras]) p.flush()
+      for (const p of this.edge) p.clear()
+      const far = R.grass * 0.72, m = Math.ceil(far / GRASS)
+      if (R.grass)
+        for (let j = -m; j <= m; j++)
+          for (let i = -m; i <= m; i++) {
+            const o = this.margin(ci + i, cj + j)
+            for (let k = 0; k < o.length; k += 9) {
+              const d = hypot(o[k] - eye.x, o[k + 2] - eye.z), stone = o[k + 8] > 1
+              if (d > far * (stone ? 1.5 : 1) || abs(eye.y - o[k + 1]) > far + 6) continue
+              if (!stone && d > far * 0.55 && (k / 9) % 2) continue
+              this.edge[o[k + 8]].put(o, k)
+            }
+          }
+      for (const p of [...this.low,...this.extras,...this.edge]) p.flush()
     }
   }
 }

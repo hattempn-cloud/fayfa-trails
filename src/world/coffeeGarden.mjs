@@ -1,7 +1,7 @@
 import * as T from 'three'
-import { clamp, meshGeometry, rng, TAU } from '../core.mjs'
+import { clamp, rng, TAU } from '../core.mjs'
 import { lam } from '../light.mjs'
-import { flora } from '../../assets/blender/flora.mjs'
+import { plantGeometry } from './sculpted.mjs'
 
 // Use distances along the ground plan rather than sample numbers. Offset
 // rows on the inside of a switchback can cross one another or the trail.
@@ -81,17 +81,8 @@ export function coffeeGarden(ground, path, group) {
     }
   }
   if (!planted.length) return 0
-  const { positions, indices, normals, colors } = flora[2]
-  // Bring forward the red fruit in the shade of the leaves. Keep the
-  // Blender material palette in linear space and share geometry per cell.
-  const tint = colors.slice()
-  for (let j = 0; j < tint.length; j += 3) {
-    if (tint[j] > 3 * tint[j + 1]) {
-      tint[j] = Math.min(1, tint[j] * 1.5)
-      tint[j + 1] *= 1.12
-    }
-  }
-  const geo = meshGeometry(positions, indices, tint, null, normals)
+  // One shared shrub from blender/verge.py for every cell.
+  const geo = plantGeometry('Coffee')
   const material = lam('herb', { side: T.DoubleSide })
   const matrix = new T.Matrix4(), scale = new T.Vector3(), color = new T.Color()
   for (const bushes of cells.values()) {

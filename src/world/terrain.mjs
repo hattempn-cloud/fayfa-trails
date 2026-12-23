@@ -103,6 +103,7 @@ uniform vec3 uEye;
 uniform vec2 uLod; // cells along a patch, range of level zero
 varying float vPhase;
 varying float vFar;
+varying float vBuilt;
 `
 // `position` holds the unit grid. Level zero patches are eight metres wide.
 const normalVertex = `
@@ -118,6 +119,7 @@ const normalVertex = `
  ground=relief(spot,slope);
  vFar=away;
  vPhase=0.;
+ vBuilt=0.;
  // Only build the walls where the grid has enough points per bench.
  float points=${RISE.toFixed(2)}/max(.05,length(slope))/(8./uLod.x*max(1.,away/(uLod.y*.72)));
  float need=smoothstep(uLod.y*.35,uLod.y*.8,away);
@@ -140,6 +142,7 @@ const normalVertex = `
     phase=(ground+soft.a*${WARP}.)/${RISE.toFixed(2)};
    }
    ground+=soft.r*benchStep(phase)*bench;
+   vBuilt=soft.r*bench;
   }
   vPhase=phase;
  }
@@ -151,6 +154,7 @@ const head =
   `
 varying float vPhase;
 varying float vFar;
+varying float vBuilt;
 uniform sampler2D uCoreN;
 uniform sampler2D uOuterN;
 uniform sampler2D uCoreMap;
@@ -197,9 +201,15 @@ const color = `
  float wall=smoothstep(${(1 - FACE - 0.012).toFixed(3)}-wide*.5,${(1 - FACE).toFixed(3)}+wide*.5,f)-smoothstep(1.-wide*.7,1.,f)*step(.01,wide);
  float seen=1.-smoothstep(.32,.85,wide);
  wall=mix(${FACE.toFixed(3)},wall,seen)*smoothstep(.18,.5,bench);
+ // Where the steps are modelled, the drawn face decides between stone and
+ // field. The phase alone left bright triangles along the coarser lips.
+ vec3 facet=cross(dFdx(vW),dFdy(vW));
+ float upright=abs(facet.y)/max(1.e-9,length(facet));
+ float built=smoothstep(.55,.9,vBuilt)*seen;
+ wall=mix(wall,(1.-smoothstep(.60,.83,upright))*smoothstep(.18,.5,bench),built);
  float lipShade=(1.-smoothstep(0.,.16+wide,f))*seen*bench;
  // Patches of overgrowth interrupt long contour lines without moving the surface.
- float overgrown=smoothstep(.435,.64,n1.a*.36+n1.r*.23+n0.g*.29+n2.g*.12+.08*(lush-.5));
+ float overgrown=smoothstep(.40,.60,n1.a*.36+n1.r*.23+n0.g*.29+n2.g*.12+.08*(lush-.5)+.22*(n0.a-.5));
  float broken=overgrown*smoothstep(26.,132.,vFar);
  wall*=1.-.76*broken;
  lipShade*=1.-.82*broken;
@@ -234,6 +244,17 @@ const color = `
  if(mid>.002){
   vec3 turf=texture2D(uGroundCover,vW.xz*.31+n1.rg*.2).rgb/vec3(.15,.178,.07);
   vec3 turf2=texture2D(uGroundCover,vW.zx*.083+n0.rg).rgb/vec3(.15,.178,.07);
+  // A map projected from above smears down the cuttings beside the road.
+  float drape=smoothstep(.12,.34,slope)*(1.-.9*bench);
+#ifdef FINE
+  if(drape>.01){
+   vec2 lean=abs(base.xz)/max(.02,abs(base.x)+abs(base.z));
+   vec3 side=texture2D(uGroundCover,vW.zy*.31+n1.rg*.2).rgb*lean.x+texture2D(uGroundCover,vW.xy*.31+n1.rg*.2).rgb*lean.y;
+   vec3 side2=texture2D(uGroundCover,vW.yz*.083+n0.rg).rgb*lean.x+texture2D(uGroundCover,vW.yx*.083+n0.rg).rgb*lean.y;
+   turf=mix(turf,side/vec3(.15,.178,.07),drape);
+   turf2=mix(turf2,side2/vec3(.15,.178,.07),drape);
+  }
+#endif
   float blades=dot(turf,vec3(.3,.5,.2)),tufts=dot(turf2,vec3(.3,.5,.2));
   vec3 grit=texture2D(uGutter,vW.xz*.42).rgb/vec3(.084,.056,.038);
   float cover=mix(.78,.2,max(tilled,worn*.7));
@@ -259,7 +280,7 @@ const color = `
    vec3 nb=texture2D(uStoneN,course).xyz*2.-1.;
    vec3 leaf=texture2D(uGroundCoverN,vW.xz*.31+n1.rg*.2).xyz*2.-1.;
    vec3 wallBump=vec3(-fall.y,0.,fall.x)*nb.x+vec3(0.,nb.y,0.);
-   bump=mix(vec3(leaf.x,0.,leaf.y)*.62*cover,wallBump*1.15,wall)*close;
+   bump=mix(vec3(leaf.x,0.,leaf.y)*.62*cover*(1.-.75*drape),wallBump*1.15,wall)*close;
   }
 #endif
  }
