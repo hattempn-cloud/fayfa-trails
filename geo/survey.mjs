@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { Ground, HX, HZ } from '../src/world/ground.mjs'
 import { unpackWorld } from '../src/world/pack.mjs'
 import { toLocal, KX, KZ, LAT0, LON0, landmarks } from '../src/world/geo.mjs'
-import { gateSteps, plan, stairSteps, tree, terrace, flight } from '../src/world/bazaarPlan.mjs'
+import { gateSteps, plan, stairSteps, taif, tree, terrace, flight } from '../src/world/bazaarPlan.mjs'
 import { parkFor, parkHeight } from '../src/world/parks.mjs'
 const preview = process.argv.includes('--preview')
 const ground = new Ground(await unpackWorld(fs.readFileSync('assets/world/fayfa.bin')), { atlas: preview, original: !preview })
@@ -21,6 +21,7 @@ if(preview) {
     lanes: plan.lanes,
     squares: plan.squares,
     stairs: [...plan.stairs,gateSteps].map(s => ({ ...s, ...stairSteps(s) })),
+    taif: { ...taif, outline: plan.corners(taif), height: 9.5 },
     tree, terrace, flight,
   }
   const step=8, heights=[],masks=[]

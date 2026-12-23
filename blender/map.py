@@ -90,8 +90,19 @@ for path in layout['lanes']+layout['stairs']:
         level=path['y'] if 'pts' in path else path['lo']+(path['hi']-path['lo'])*t
         for off in (0,path['w']/2+.2,-path['w']/2-.2):
             trim(start[0]+dx*t-dz*off/length,start[1]+dz*t+dx*off/length,level)
+# Sample the interior as well as the perimeter so the coarse terrain
+# cannot protrude through the long L-shaped slab or the lower court.
 for sq in layout['squares']:
-    for x,z in sq['poly']+[[sq['x'],sq['z']]]:trim(x,z,sq['y'])
+    poly=sq['poly']
+    edges=list(zip(poly,poly[1:]+poly[:1]))
+    for p,q in edges:
+        for t in np.linspace(0,1,1+math.ceil(math.dist(p,q)/2)):
+            trim(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,sq['y'])
+    xs,zs=zip(*poly)
+    for z in np.arange(min(zs)+1,max(zs),2):
+        cuts=sorted(x0+(x1-x0)*(z-z0)/(z1-z0) for (x0,z0),(x1,z1) in edges if (z0>z)!=(z1>z))
+        for left,right in zip(cuts[::2],cuts[1::2]):
+            for x in np.arange(left,right,2):trim(x,z,sq['y'])
 walk=a.get('coffee',[])
 def pathpoint(p,offset):
     return p['x']+offset*p['nx'],p['z']+offset*p['nz']
@@ -102,7 +113,6 @@ def height(x,z):
     v=(z+Z)/S-iz
     return float((h[iz,ix]*(1-u)+h[iz,ix+1]*u)*(1-v)+(h[iz+1,ix]*(1-u)+h[iz+1,ix+1]*u)*v)
 # Lower only protruding patches of the coarse DEM along the curved walk.
-# Lowering all four corners to the lowest station flattens the switchbacks.
 for p in walk:
     for offset in (-p['width'],0,p['width']):
         x,z=pathpoint(p,offset)
@@ -380,20 +390,60 @@ for index,s in enumerate(layout['stairs']):
         centre=dict(x=x+dx*t,z=z+dz*t,yaw=yaw)
         pave('Stone stairs %02d'%(index+1),rect(centre,s['w']+.14,run+.005),
              s['lo']+(j+1)*s['rise'],5 if j%2 else 3)
-plaza,outlook=layout['squares']
+areas={s['name']:s for s in layout['squares']}
+plaza,outlook,court=areas['square'],areas['lookout'],areas['taifCourt']
 pave('Fig square',plaza['poly'],plaza['y']+.003)
+pave('Bayt Al Taif  /  Courtyard',court['poly'],court['y']+.003)
+
+# Keep the house separate from the surrounding market and the mapped homes.
+# Set its editable origin on the landing, with the door facing local +z.
+def taif_house(site):
+    w,d,H=site['w'],site['d'],site['height']
+    y=site['y']
+    parts=([],[],[])
+    mats=palette+[mat('Ochre plaster',(.49,.31,.165)),mat('Slate base',(.15,.14,.13))]
+    outline=site['outline']
+    base=min([y-.6]+[height(x,z)-1 for x,z in outline])
+    prism(parts,outline,base,y+.71,13,13)
+    prism(parts,outline,y+.71,y+H-.19,12,5)
+    def detail(u,v,width,depth,bottom,top,finish):
+        prism(parts,rect(site,width,depth,u,v),y+bottom,y+top,finish,finish)
+    detail(0,0,w+.16,d+.16,H-.19,H,1)
+    for level in (3.12,6.22):
+        detail(0,0,w+.08,d+.08,level,level+.098,3)
+    detail(0,d/2,1.65,.14,.005,2.48,1)
+    detail(0,d/2+.075,1.39,.055,.008,2.30,6)
+    detail(0,d/2+.105,.036,.032,.008,2.30,9)
+    for level in (0,3.12,6.22):
+        for side in (-1,1):
+            for offset in (-.31,0,.31):
+                if not level and not offset and side==1:continue
+                for width,depth,shift,low,high,tint in ((1.07,.102,.024,.91,2.39,1),(.84,.052,.083,1.04,2.27,11)):
+                    detail(w*offset,side*(d/2+shift),width,depth,level+low,level+high,tint)
+                    if offset:
+                        detail(side*(w/2+shift),d*offset,depth,width,level+low,level+high,tint)
+    verts,faces,ids=parts
+    origin=Vector((site['x'],-site['z'],y))
+    local=Matrix.Rotation(-site['yaw'],3,'Z')
+    obj=make('بيت الطايف  /  Bayt Al Taif',market,[local@(Vector(p)-origin) for p in verts],faces,mats,ids)
+    obj.location=origin
+    obj.rotation_euler.z=site['yaw']
+    obj['height_m']=H
+    obj['latitude']=a['LAT0']-site['z']/a['KZ']
+    obj['longitude']=a['LON0']+site['x']/a['KX']
+    obj['source']='Interpretation of the house beside the market landing.'
+taif_house(layout['taif'])
+
 deck='Outlook  /  Open timber frame'
 pave(deck,outlook['poly'],outlook['y']+.003,8)
 y=outlook['y']
-# Derive the open perimeter from the current slab and approach, rather
-# than fixing the rail in space. The two ledgers stop at the walking lane.
-centre=Vector((outlook['x'],outlook['z']))
-rim=[centre.lerp(Vector(p),.975) for p in outlook['poly']]
-approach=min(layout['lanes'],key=lambda l:min((Vector(p)-centre).length for p in l['pts']))
-inside,outside=sorted(map(Vector,approach['pts']),key=lambda p:(p-centre).length)
-toward=(outside-inside).normalized()
-side=Vector((-toward.y,toward.x))
-opening=approach['w']/2+.32
+# Inset each orthogonal edge, including the inside corner of the L.
+ring=list(map(Vector,outlook['poly']))
+normals=[]
+for p,q in zip(ring,ring[1:]+ring[:1]):
+    delta=(q-p).normalized()
+    normals.append(Vector((-delta.y,delta.x)))
+rim=[p+.155*(normals[i-1]+normals[i]) for i,p in enumerate(ring)]
 posts=set()
 def frame(p,q):
     delta=q-p
@@ -414,18 +464,12 @@ def frame(p,q):
         x,z=p.lerp(q,(i+.5)/bays)
         rows=(i+len(posts))%5+1
         block(deck,x,z,length/bays-.018,.064,y+.045,y+.045+.16*rows,9,yaw)
-for p,q in zip(rim,rim[1:]+rim[:1]):
-    cut=[0.,1.]
-    for normal,origin,offset in ((toward,centre,0),(side,inside,opening),(side,inside,-opening)):
-        rate=(q-p).dot(normal)
-        if abs(rate)>1e-6:
-            t=(offset-(p-origin).dot(normal))/rate
-            if 0<t<1:cut.append(t)
-    cut.sort()
-    for lo,hi in zip(cut,cut[1:]):
-        mid=p.lerp(q,(lo+hi)*.5)
-        if (mid-centre).dot(toward)>0 and abs((mid-inside).dot(side))<opening:continue
-        frame(p.lerp(q,lo),p.lerp(q,hi))
+north,shoulder,elbow,east,south,west=rim
+for p,q in [(north,shoulder),(shoulder,elbow),(elbow,east),(south,west),(west,north)]:
+    frame(p,q)
+# Match the east opening of the timber fence in unfinished.mjs.
+frame(east,Vector((east.x,85.35-1.79)))
+frame(Vector((south.x,85.35+1.79)),south)
 fig=layout['tree']
 seat='Roof terrace  /  Street shops and landing'
 y=plaza['y']
