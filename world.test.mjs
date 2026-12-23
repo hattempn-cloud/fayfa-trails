@@ -341,7 +341,7 @@ test('every label exists in Arabic and English', () => {
   for (const l of landmarks) assert.ok(l.ar && l.en && l.trust, l.id)
 })
 import { Market } from './src/world/market.mjs'
-import { Kit } from './src/world/kit.mjs'
+import { K, Kit } from './src/world/kit.mjs'
 import { tree, rightFork } from './src/world/bazaarPlan.mjs'
 import { rng } from './src/core.mjs'
 test('the bazaar is walkable to the lookout, around Taif House and onto the cafe roof', () => {
@@ -387,6 +387,27 @@ test('the bazaar is walkable to the lookout, around Taif House and onto the cafe
   for (const a of m.thresholds) {
     w.place(a.x, a.z)
     assert.ok(abs(w.p.y - a.y) < 0.001, 'resumed below a shop floor')
+  }
+})
+
+test('faces of the building kit look the same way as their normals', () => {
+  // The materials are double sided, so a reversed part is still drawn, but lit from behind.
+  for (const [name, make] of Object.entries({
+    rod: (k) => k.rod([0, 0, 0], [1, 0.4, 0.3], 0.1, 0xffffff, K.wood),
+    post: (k) => k.rod([0, 0, 0], [0, 1, 0], 0.1, 0xffffff, K.wood),
+    tube: (k) => k.tube([[0, 0, 0, 0.1], [0.2, 1, 0, 0.1], [0.4, 1.4, 0.3, 0.05]], 0xffffff, K.bark),
+    lathe: (k) => k.lathe(0, 0, 0, [[0.2, 0], [0.3, 0.4], [0.1, 0.8]], 0xffffff, K.wood),
+    box: (k) => k.box(0, 0, 0, 1, 1, 1, 0xffffff, K.wood),
+  })) {
+    const k = new Kit()
+    make(k)
+    for (let i = 0; i < k.i.length; i += 3) {
+      const ids = k.i.slice(i, i + 3), [a, b, c] = ids.map((j) => k.p.slice(j * 3, j * 3 + 3))
+      const u = b.map((v, j) => v - a[j]), v = c.map((w, j) => w - a[j])
+      const face = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+      const facing = face.reduce((s, f, j) => s + f * ids.reduce((q, id) => q + k.n[id * 3 + j], 0), 0)
+      assert.ok(facing > -1e-9, name + ' face ' + i / 3)
+    }
   }
 })
 

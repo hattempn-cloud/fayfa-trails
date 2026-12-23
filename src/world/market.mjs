@@ -19,6 +19,7 @@ import {
 } from '../core.mjs'
 import { Kit, K, kitMaterial } from './kit.mjs'
 import { unfinished } from './unfinished.mjs'
+import { footLight, ironwork, limeSurround, overhang, pebbles, sheet } from './shopFronts.mjs'
 import { plantFig } from './fig.mjs'
 import { gateApron } from './gateApron.mjs'
 import { entryStalls, paintStalls } from './entryStalls.mjs'
@@ -34,7 +35,7 @@ const stone = [0xa3978a, 0x948a7f, 0xb0a28f, 0x9d8f7c, 0x8a827a].map((c) => C(c)
   // Lime-washed ochre for a few upper storeys.
   ochre = [0xd9c9a8, 0xcdb48a, 0xc9a56f].map((c) => C(c)),
   // Varnished logs and the rust-orange paint of the metal doors.
-  logs = [0x7b563f, 0x6a4a37, 0x89644a].map((c) => C(c)),
+  logs = [0x7f6349, 0x6f553e, 0x8b6f51].map((c) => C(c)),
   slat = [0x9c653b, 0x8d5932, 0xa77045].map((c) => C(c)),
   doors = [0x8f5830, 0x834d2a, 0x996338, 0x7a482b].map((c) => C(c)),
   woods = [0x8d633d, 0x7a5333, 0x9b7047, 0x694a33].map((c) => C(c)),
@@ -329,7 +330,10 @@ export class Market {
       d = b.d,
       f = d / 2
     const main = b.lane <= 3 || b.lane===7 || b.lane===15
-    const tall = r() < 0.34 && b.lane !== 20 && b.lane !== 4 && !main ? 1 : 0,
+    // The lower lane is the plastered passage of the photographs.
+    const covered = b.lane >= 10 && b.lane <= 13
+    const tall = r() < 0.34 && b.lane !== 20 && b.lane !== 4 && !main && !covered ? 1 : 0
+    let
       h = 3.25 + r() * 0.5,
       // Every front in the visitor clips is split slate. The draw stays, so
       // the rest of the seeded street does not change.
@@ -337,9 +341,10 @@ export class Market {
       body = stone[floor(r() * 3)].clone().multiplyScalar(0.86 + r() * 0.24),
       wood = woods[floor(r() * 4)]
     if(main) body.copy(C([0x807873,0x8d8176,0x857464,0x897864][id%4]))
-    const doorRatio = .36 + r() * .12, ow = main ? 1.7 : clamp(w * doorRatio,1.5,2.2),
+    if(covered) { finish = K.mud; body.copy(C([0x9a6f50,0x946a4c,0xa07657][id%3])) }
+    const doorRatio = .36 + r() * .12, ow = main ? 1.7 : covered ? min(1.36,w*.4) : clamp(w * doorRatio,1.5,2.2),
       oh = 2.25,
-      ox = (r() - 0.5) * (main ? 0 : w - ow - 1.3),
+      ox = (r() - 0.5) * (main || covered ? 0 : w - ow - 1.3),
       deep = 1.9
     const c = cos(b.yaw),
       s = sin(b.yaw),
@@ -398,9 +403,10 @@ export class Market {
     }
     // Door leaves folded back against the wall, frame and lintel logs.
     const paint = doors[id % 4], log = logs[id % 3]
-    k.rod([ox - ow / 2 - 0.34, oh + 0.09, f + 0.06], [ox + ow / 2 + 0.3, oh + 0.11, f + 0.05], 0.115, log, K.bark, 9, 0.1)
+    if (covered) limeSurround(k, ox, f, ow - 0.01, oh, id)
+    else k.rod([ox - ow / 2 - 0.34, oh + 0.09, f + 0.06], [ox + ow / 2 + 0.3, oh + 0.11, f + 0.05], 0.115, log, K.bark, 9, 0.1)
     for (const e of [-1, 1]) {
-      if (main) {
+      if (main || covered) {
         k.box(ox + e * (ow / 2 + 0.05), 0, f + 0.03, 0.13, oh, 0.16, wood, K.wood)
         const leaf = ow / 2 - 0.04,
           a = .032+.043*r()
@@ -411,16 +417,22 @@ export class Market {
           leaf,
           oh - 0.12,
           0.055,
-          [0x936244,0x774129,0x985e3a,0x9b6338,0x78452f][id%5],
-          K.goods,
+          sheet[id % 4],
+          K.enamel,
           { yaw: -e * a }
         )
-        // Plain russet metal folding panels and small, weathered hinge pins.
+        // Brown sheet-metal folding panels with raised ironwork and hinge pins.
         const u=ox+e*(ow/2+.06+(leaf/2)*cos(a)), v=f+.1+leaf/2*sin(a)
         const panel=(dx,y,h,w,t,z0,color,kind=K.iron)=>k.box(u+dx*cos(a)-e*z0*sin(a),y,
           v+e*dx*sin(a)+z0*cos(a),w,h,t,color,kind,{yaw:-e*a})
-        for(const side of [-1,1]) panel(side*(leaf/2-.02),.05,oh-.12,.036,.026,.028,0x784425)
-        for(const level of [.064,2.127])panel(0,level,.032,leaf,.03,.031,0x76482d)
+        const rim=C(sheet[id%4]).multiplyScalar(.82)
+        for(const side of [-1,1]) panel(side*(leaf/2-.02),.05,oh-.12,.036,.026,.028,rim,K.enamel)
+        for(const level of [.064,2.127])panel(0,level,.032,leaf,.03,.031,rim,K.enamel)
+        const on=(q,y,out)=>{
+          const dx=q-leaf/2, z0=out+.0275
+          return [u+dx*cos(a)-e*z0*sin(a),y+.07,v+e*dx*sin(a)+z0*cos(a)]
+        }
+        ironwork(k,on,leaf,oh-.19,covered?2:id%2,rim)
         for(const y of [.27,1.123,1.956]){
           panel(-e*.39,y,.088,.036,.052,.04,0x382b25)
           panel(-e*.345,y+.017,.042,.11,.018,.036,0x704122)
@@ -433,6 +445,25 @@ export class Market {
       this.leaf(k, ox + e * (ow / 2 + 0.06), f + 0.1, e, 0.28 + r() * 0.5, ow / 2 - 0.04, oh - 0.12, paint, id % 3 === 0)
     }
     this.goods(k, ware.kind, ox, ow, f - deep, wood)
+    if (covered) {
+      // Plaster to the soffit, a lantern on each pier and a light in its foot.
+      if (b.side < 0) overhang(this, k, b, h, 1.3, body, at)
+      else {
+        k.box(0, h, 0, w + .06, .16, d + .06, stone[2], K.plaster)
+        for (let i = 0, n = Math.round(w / .42); i < n; i++) {
+          const x = l0 + (w * (i + .5)) / n, half = w / n / 2
+          k.quad([x-half,h-.1,f+.02],[x,h-.42,f+.02],[x,h-.42,f+.021],[x+half,h-.1,f+.02],0xe8e1d5,K.plaster)
+        }
+      }
+      const pier = ox + ow + .3
+      if (pier < w / 2 - .06) {
+        this.lantern(k, pier, 2.02, f + .14)
+        const [u, v] = at(pier, f + .55)
+        this.lamp(u, b.y + 2.3, v)
+      }
+      footLight(this, k, min(w / 2 - .13, pier), f, at)
+      return
+    }
     // The approach uses stone-clad shop fronts under the upper houses.
     // Leave the first four shops clear of generic awnings and flags.
     if (b.lane===0) {
@@ -449,7 +480,8 @@ export class Market {
     }
     const band = r() < 0.6
     k.box(0, h, 0, w + 0.06, 0.34, d + 0.06, band ? stone[2] : body, band ? K.plaster : finish)
-    if (band || main)
+    if (main && (b.lane === 3 || b.lane === 7)) pebbles(k, l0, r1, h + .01, f + .045)
+    else if (band || main)
       k.quad(
         [l0, h + 0.02, f + 0.045],
         [r1, h + 0.02, f + 0.045],
@@ -560,6 +592,8 @@ export class Market {
     k.lathe(x, top, z, rows.reverse(), 0xbd9161, K.weave, 16)
     k.lathe(x, top, z, [[0.02, -0.01], [0.05, 0], [0.045, 0.05], [0.01, 0.07]], 0x9b7746, K.cloth, 8)
     k.lathe(x, top - 0.31 * size, z, [[0.004, 0], [0.042, 0.035], [0.036, 0.09], [0.015, 0.13]], warm, K.glow, 8)
+    // The pale lining catches the bulb and shows as a white ring from below.
+    k.lathe(x, top - 0.4 * size, z, [[0.232 * size, 0], [0.205 * size, 0.1 * size], [0.05 * size, 0.3 * size]], 0x6e6250, K.glow, 16)
     const p = V(x, top - 0.34 * size, z).applyMatrix4(k.at)
     this.lamp(p.x, p.y, p.z)
   }
@@ -613,7 +647,7 @@ export class Market {
     k.tube([[x, y + 0.1, wall + 0.02, 0.016], [x, y + 0.3, wall + 0.06, 0.016], [x, y + 0.47, wall + 0.17, 0.015],
       [x, y + 0.48, c - 0.01, 0.014], [x, y + 0.42, c, 0.012]], iron, K.iron, 6)
     k.lathe(x, y, c, [[0.01, 0], [0.078, 0.004], [0.088, 0.03], [0.08, 0.065], [0.045, 0.08]], iron, K.iron, 10)
-    k.lathe(x, y + 0.08, c, [[0.04, 0], [0.062, 0.05], [0.058, 0.11], [0.036, 0.16]], warm, K.glow, 10)
+    k.lathe(x, y + 0.075, c, [[0.044, 0], [0.07, 0.045], [0.066, 0.11], [0.044, 0.17]], 0xffd9a0, K.glow, 10)
     k.lathe(x, y + 0.24, c, [[0.075, 0], [0.06, 0.03], [0.034, 0.05], [0.036, 0.1], [0.055, 0.105], [0.01, 0.14]], iron, K.iron, 10)
     for (const e of [-1, 1])
       k.tube([[x + e * 0.07, y + 0.05, c, 0.009], [x + e * 0.098, y + 0.14, c, 0.009], [x + e * 0.09, y + 0.25, c, 0.009],
@@ -660,7 +694,7 @@ export class Market {
         const h = 0.16 + r() * 0.2,
           e = 0.07 + r() * 0.05
         if (kind === 'cloth')
-          k.box(x + q, y, back, 0.2, h, 0.26, C().setHSL(r(), 0.45, 0.3 + r() * 0.2), K.cloth, {})
+          k.box(x + q, y, back, 0.2, h, 0.26, C([0x7c2f28, 0x9c7434, 0x2f3f52, 0xb9a888, 0x54302c, 0x3d4a3a][floor(r() * 6)]).multiplyScalar(0.8 + r() * 0.4), K.cloth, {})
         else if (kind === 'jars')
           k.lathe(
             x + q,
@@ -703,9 +737,9 @@ export class Market {
               [e * 1.7, h],
               [0.02, h * 1.25],
             ],
-            C(0x4d7030).lerp(C(0x86a04c), r()),
+            C(0x3f5530).lerp(C(0x6d7d46), r()),
             K.leaf,
-            6
+            8
           )
         else
           k.lathe(
@@ -718,7 +752,7 @@ export class Market {
               [e * 1.1, h * 0.8],
               [e * 0.9, h * 0.8],
             ],
-            C(0xc79a5c).lerp(C(0x9a5a30), r()),
+            C(0xa78a62).lerp(C(0x80553a), r()),
             kind === 'baskets' ? K.cloth : K.goods,
             8
           )
@@ -729,7 +763,7 @@ export class Market {
       if (r() < 0.75) {
         const px = x + e * (w / 2 - 0.28),
           pz = z + 1.2 + r() * 0.35,
-          t = kind === 'sacks' ? C(0xb49b72) : C(0xb98a4e)
+          t = kind === 'sacks' ? C(0x9c8a6c) : C(0x94744c)
         k.lathe(
           px,
           0.02,
@@ -743,8 +777,8 @@ export class Market {
             [0.01, 0.42],
           ],
           t,
-          K.cloth,
-          10
+          K.goods,
+          16
         )
       }
   }

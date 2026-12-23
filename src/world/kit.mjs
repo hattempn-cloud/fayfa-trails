@@ -23,6 +23,7 @@ export const K = {
   enamel: 16,
   aged: 17,
   plank: 18,
+  pebble: 21,
 }
 const vertexHead = 'attribute vec3 aFinish;attribute vec3 color;varying vec3 vFinish;varying vec3 vPaint;\n'
 const head = `
@@ -50,11 +51,14 @@ const color = `
   tone=s*mix(vec3(dot(tone,vec3(.3,.59,.11))),tone,.62)*4.3*mix(1.,stoneR.z,.6)*(.8+.38*a0.a);
   tone*=1.-.28*uRain;
  }else if(kind<1.5){
+  // Terracotta render with the short worm-like furrows of a rolled finish.
   vec3 s=texture2D(uStucco,st*.4).rgb/vec3(.2747,.2261,.156);
-  tone*=mix(vec3(1.),s,.75)*(.84+.3*a0.r);
-  // Thin whitewashed courses, laid by hand.
-  float line=abs(fract((st.y+.02*(a1.r-.5))/.62)-.5)*.62,w=max(fwidth(st.y),.004);
-  tone=mix(tone,vec3(.52,.5,.46),(1.-smoothstep(.022,.022+w,line))*(.7+.3*a1.a)*(1.-smoothstep(30.,90.,away)*.6));
+  vec2 q=st*1.55+.35*(texture2D(uNoise,st*.61).ra-.5);
+  vec2 groove=vec2(texture2D(uNoise,q*vec2(1.,2.1)).a,texture2D(uNoise,q.yx*vec2(1.9,1.1)+.37).a)-.5;
+  float cut=min(abs(groove.x),abs(groove.y));
+  float furrow=1.-smoothstep(.01,.06,cut);
+  tone*=mix(vec3(1.),s,.5)*(.8+.34*a0.r)*(1.-.36*furrow*(1.-smoothstep(9.,34.,away)));
+  bumps=groove*.95*furrow;
  }else if(kind<2.5){
   float plank=floor(st.x/.16),seam=abs(fract(st.x/.16)-.5);
   float grain=texture2D(uNoise,vec2(st.x*1.3+plank*.37,st.y*.09)).a;
@@ -104,7 +108,7 @@ const color = `
   float h=mix(.59,smoothstep(-.48,.53,strands),1.-smoothstep(.8,2.9,length(fwidth(q))));
   bumps=.24*vec2(sin(2.*q.x),-sin(2.*q.y));
   tone*=.31+.83*h;
-  emit=vec3(1.,.53,.17)*mix(.16,1.,(1.-h)*(1.-h))*(uNight*1.05+uDusk*.42+.022);
+  emit=vec3(1.,.41,.095)*mix(.13,.8,(1.-h)*(1.-h))*(uNight*.8+uDusk*.36+.022);
  }else if(kind<12.5){tone*=.6+.8*a1.r;}
  else if(kind<13.5){
   vec2 uv=st*vec2(1.75,.22)+.04*a1.rg;
@@ -153,6 +157,21 @@ const color = `
   dent=.995-.39*(1.-smoothstep(.002,.024,abs(n-boundary)));
   bumps=mix((n2.ar-.5)*.27,stoneNormal.xy*1.16,exposed);
   tone*=.63+.37*smoothstep(-.02,1.25,h);
+ }else if(kind>20.5){
+  // White quartz pebbles pressed into a strip of mortar.
+  vec2 q=st*vec2(19.,21.),cell=floor(q),near=vec2(9.);float who=0.;vec2 to=vec2(0.);
+  for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){
+    vec2 o=cell+vec2(float(i),float(j));
+    vec2 at=o+.5+.36*sin(vec2(dot(o,vec2(127.1,311.7)),dot(o,vec2(269.5,183.3))))-q;
+    float d=dot(at,at);
+    if(d<near.x){near=vec2(d,near.x);who=fract(sin(dot(o,vec2(41.3,17.9)))*431.7);to=at;}
+    else near.y=min(near.y,d);
+  }
+  float edge=sqrt(near.y)-sqrt(near.x),round=smoothstep(.03,.24,edge),far=smoothstep(7.,26.,away);
+  round=mix(round,.72,far);
+  tone=mix(vec3(.085,.075,.064),tone*(.55+.5*who)*(.8+.35*a1.a),round);
+  bumps=-to*.9*round*(1.-far);
+  dent=mix(.6,1.,round);
  }else{
   // Long grain on individual sawn boards, including end splits.
   float swirl=texture2D(uNoise,st*vec2(.094,.79)).a;
@@ -217,6 +236,9 @@ const light = `
   outgoingLight+=sk*shine*(.02+.16*fk)*(1.+1.6*uRain);
  }
  outgoingLight+=emit;
+ // The lamps in the photographs are a warm white. The shared street lamp is
+ // amber, so its colour is brought back here before it is added.
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.74,1.,1.62),uDusk)*(kind==11.?.2:kind==3.?.72:1.);
 `
 export function kitMaterial(signs) {
   return earth(
@@ -350,7 +372,7 @@ export class Kit {
         )
         if (k && s) {
           const p = id - sides - 1
-          this.i.push(p - 1, p, id, p - 1, id, id - 1)
+          this.i.push(p - 1, id, p, p - 1, id - 1, id)
         }
       }
     }

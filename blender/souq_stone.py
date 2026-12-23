@@ -2,7 +2,8 @@
 and once more with pave. The two runs are independent.
 
 Split slate as laid in Al Nafiah market: walls of large grey and rust coloured
-slabs packed with thin shims, and paving of irregular flags in pale mortar.
+slabs packed with thin shims, and paving of irregular flags in sandy mortar.
+Proportions and colours follow the owner's night photographs of the market.
 The layout is generated here; the grain inside each stone is taken from the
 Poly Haven slate scan (CC0) that is already in assets/materials. Both tiles
 repeat without a seam. Wall 3.2 m, paving 4.2 m across.
@@ -68,8 +69,8 @@ def fbm(cells, octaves=5, gain=.55):
     return out / total * 1.8
 
 
-def tiles(size, stretch, count, spread, warp, boxy):
-    """Straight edged cells: owner, distance to the nearest joint in metres."""
+def tiles(size, stretch, count, spread, warp, aspect):
+    """Angular cells: owner, distance to the nearest joint in metres, weight of each cell."""
     # Even scatter by best candidate.
     pts = [rng.uniform(0, size, 2)]
     for _ in range(count - 1):
@@ -78,8 +79,10 @@ def tiles(size, stretch, count, spread, warp, boxy):
         d = np.minimum(d, size - d) * (1, stretch)
         pts.append(c[np.argmax((d ** 2).sum(-1).min(1))])
     pts = np.array(pts, np.float32)
-    weight = (rng.uniform(-1, 1, count) * spread).astype(np.float32)
-    turn = rng.normal(0, .3, count)
+    # A few broad slabs among many small ones, each long in its own direction.
+    weight = ((rng.uniform(0, 1, count) ** 2.2 * 2 - .7) * spread).astype(np.float32)
+    turn = rng.uniform(-np.pi, np.pi, count)
+    long = np.exp(rng.uniform(-aspect, aspect, count))
     axis = (np.arange(N, dtype=np.float32) + .5) * size / N
     X, Y = np.meshgrid(axis, axis)
     X = X + warp * fbm(9, 5)
@@ -96,8 +99,7 @@ def tiles(size, stretch, count, spread, warp, boxy):
         dx = (X[cut] - px + size / 2) % size - size / 2
         dy = ((Y[cut] - py + size / 2) % size - size / 2) * stretch
         c, s = np.cos(turn[number]), np.sin(turn[number])
-        # A squarer metric than the plain circle gives slabs, not honeycomb.
-        d = (np.abs(dx * c - dy * s) ** boxy + np.abs(dx * s + dy * c) ** boxy) ** (2 / boxy) - weight[number]
+        d = ((dx * c - dy * s) * long[number]) ** 2 + ((dx * s + dy * c) / long[number]) ** 2 - weight[number]
         for r in range(4):
             m = d < near[r]
             if not m.any():
@@ -117,7 +119,7 @@ def tiles(size, stretch, count, spread, warp, boxy):
             g = np.maximum(g, np.maximum(np.roll(g, q, 0), np.roll(g, -q, 0)) * .8)
             g = np.maximum(g, np.maximum(np.roll(g, q, 1), np.roll(g, -q, 1)) * .8)
         gap = np.minimum(gap, f / np.maximum(g, .05))
-    return who[0], gap
+    return who[0], gap, weight
 
 
 def smooth(a, b, x):
@@ -173,9 +175,9 @@ def srgb(*c):
 
 if PART == "wall":
     size = 3.2
-    owner, gap = tiles(size, 1.6, 104, .07, .016, 5.)
+    owner, gap, weight = tiles(size, 1.2, 104, .1, .009, .11)
     count = owner.max() + 1
-    palette = np.stack([srgb(121, 122, 116), srgb(101, 104, 102), srgb(133, 127, 110), srgb(150, 133, 104), srgb(139, 110, 80), srgb(157, 151, 137)])
+    palette = np.stack([srgb(115, 111, 103), srgb(98, 96, 92), srgb(128, 119, 103), srgb(142, 126, 100), srgb(126, 104, 80), srgb(143, 137, 125)])
     pick = rng.choice(6, count, p=(.27, .2, .24, .13, .07, .09))
     stone = palette[pick] * rng.uniform(.84, 1.12, (count, 1))
     g, nx, ny = grain(owner, size, 1.1, .3)
@@ -184,49 +186,65 @@ if PART == "wall":
     stain = smooth(.12, .42, field + rng.uniform(-.55, .3, count)[owner])
     pale = smooth(.2, .5, fbm(8, 7, .6) + rng.uniform(-.6, .2, count)[owner])
     tone = stone[owner]
-    tone = tone + (srgb(147, 108, 68) - tone) * .52 * stain[..., None]
-    tone = tone + (srgb(163, 156, 140) - tone) * .45 * pale[..., None]
+    tone = tone + (srgb(141, 111, 74) - tone) * .42 * stain[..., None]
+    tone = tone + (srgb(152, 144, 129) - tone) * .36 * pale[..., None]
     tone = tone * (.3 + .72 * np.clip(g, .1, 2.1) ** 1.15)[..., None]
     tone *= (1 + .13 * fbm(48, 5, .7))[..., None]
-    layer = fbm(6, 7, .6)
-    width = .001 + .0065 * smooth(-.2, .9, fbm(12, 4))
-    inside = smooth(0, .007, gap - width)
+    # Split faces come away in thin sheets, which leaves small steps.
+    sheet = fbm(6, 7, .6) * 3.2 + rng.uniform(0, 1, count)[owner]
+    layer = np.floor(sheet) + smooth(.86, 1, sheet % 1)
+    layer = (layer - layer.min()) / (layer.max() - layer.min())
+    # Tight joints in places, elsewhere a hand of slivers wedged between slabs.
+    # The smallest cells are the wedges between slabs, packed with slivers.
+    wedge = (weight < np.quantile(weight, .36))[owner[...]].astype(np.float32)
+    width = .0012 + .009 * smooth(.1, .7, fbm(7, 4) + rng.uniform(-.25, .25, count)[owner])
+    inside = smooth(0, .0045, gap - width) * (1 - wedge)
     # Flat shims packed in the wider joints.
     yy = np.arange(N, dtype=np.float32)[:, None] * np.ones((1, N), np.float32) * size / N
-    bed = (yy + .012 * fbm(14, 5)) / (size / 170)
-    shim = np.abs(bed % 1 - .5) * 2
-    row = np.floor(bed).astype(int) % 170
-    shade = rng.uniform(.5, 1.05, (170, 40)).astype(np.float32)[row, (np.arange(N) * 40 // N)[None, :]]
-    filler = srgb(121, 111, 93) * (shade * (.62 + .38 * (1 - shim ** 4)))[..., None] * (1 + .2 * fbm(90, 3))[..., None]
+    beds = np.cumsum(rng.uniform(.4, 1.7, 190))
+    beds = np.concatenate(([0], beds / beds[-1] * size))
+    level = (yy + .02 * fbm(7, 5)) % size
+    row = np.clip(np.searchsorted(beds, level) - 1, 0, 189)
+    shim = np.abs((level - beds[row]) / (beds[row + 1] - beds[row]) - .5) * 2
+    # Slivers of a hand's length, staggered from bed to bed.
+    along = (np.arange(N)[None, :] * size / N + rng.uniform(0, size, 190)[row]) % size / size * 20
+    piece = np.floor(along).astype(int) % 20
+    shim = np.maximum(shim, smooth(.86, 1, np.abs(along % 1 - .5) * 2))
+    shade = rng.uniform(.5, 1.05, (190, 20)).astype(np.float32)[row, piece]
+    packed = np.maximum(wedge * smooth(0, .003, gap), smooth(.0065, .009, width))
+    filler = srgb(112, 105, 92) * (shade * (.2 + .8 * (1 - shim ** 5)))[..., None] * (1 + .2 * fbm(90, 3))[..., None]
+    filler = srgb(43, 40, 36) * (1 - packed[..., None]) + filler * packed[..., None]
     tone = filler * (1 - inside[..., None]) + tone * inside[..., None]
     # Grime gathers just inside each arris.
     tone *= (1 - .15 * (1 - smooth(0, .03, gap - width)) * inside)[..., None]
     tone *= (1 + .09 * fbm(3, 4))[..., None]
-    edge = smooth(0, .016, gap - width)
-    height = .011 * edge ** .7 * rng.uniform(.5, 1.3, count)[owner] + .007 * layer * inside + .003 * (1 - shim) * (1 - inside)
-    tilt = rng.normal(0, .04, (count, 2))[owner]
+    edge = smooth(0, .0075, gap - width)
+    height = .012 * edge * rng.uniform(.5, 1.3, count)[owner] + .013 * layer * inside + .006 * (1 - shim ** 3) * packed * (1 - inside)
+    tilt = rng.normal(0, .055, (count, 2))[owner]
     finish("souqWall", tone, height, size, nx + tilt[..., 0] / .8 * inside, ny + tilt[..., 1] / .8 * inside, .8, .8)
 else:
     size = 4.2
-    owner, gap = tiles(size, 1.0, 74, .12, .034, 2.5)
+    owner, gap, weight = tiles(size, 1.0, 100, .11, .02, .12)
     count = owner.max() + 1
-    palette = np.stack([srgb(128, 131, 129), srgb(111, 116, 117), srgb(140, 139, 131), srgb(148, 140, 124), srgb(130, 125, 113)])
+    palette = np.stack([srgb(127, 122, 114), srgb(112, 109, 105), srgb(137, 130, 118), srgb(143, 131, 112), srgb(120, 113, 102)])
     stone = palette[rng.choice(5, count, p=(.32, .22, .23, .12, .11))] * rng.uniform(.88, 1.1, (count, 1))
     g, nx, ny = grain(owner, size, 1.5, 2.)
     tone = stone[owner] * (.36 + .66 * np.clip(g, .15, 2.) ** 1.1)[..., None]
     stain = smooth(.05, .6, fbm(4, 7, .6) + rng.uniform(-.4, .3, count)[owner])[..., None]
-    tone = tone + (srgb(150, 134, 108) - tone) * .3 * stain
-    layer = fbm(5, 7, .6)
+    tone = tone + (srgb(141, 124, 99) - tone) * .3 * stain
+    sheet = fbm(5, 7, .6) * 3 + rng.uniform(0, 1, count)[owner]
+    layer = np.floor(sheet) + smooth(.84, 1, sheet % 1)
+    layer = (layer - layer.min()) / (layer.max() - layer.min())
     tone *= (1 + .1 * fbm(40, 5, .7))[..., None]
-    width = .003 + .014 * smooth(-.4, .9, fbm(10, 5))
-    inside = smooth(0, .009, gap - width)
+    width = .003 + .019 * smooth(-.3, .8, fbm(9, 5))
+    inside = smooth(0, .006, gap - width)
     sand = fbm(300, 2)
-    mortar = srgb(158, 147, 126) * (.92 + .09 * sand + .12 * fbm(9, 6))[..., None]
+    mortar = srgb(124, 111, 92) * (.88 + .1 * sand + .16 * fbm(9, 6))[..., None]
     tone = mortar * (1 - inside[..., None]) + tone * inside[..., None]
     # Feet carry a little of the pale mortar over the arrises.
     dust = (1 - smooth(0, .05, gap - width)) * inside * smooth(-.2, .8, fbm(8, 6))
-    tone = tone * (1 - .32 * dust[..., None]) + srgb(158, 147, 126) * .32 * dust[..., None]
-    height = .008 * smooth(0, .03, gap - width) * rng.uniform(.5, 1.3, count)[owner] + .003 * layer * inside + .0004 * sand * (1 - inside)
+    tone = tone * (1 - .32 * dust[..., None]) + srgb(134, 121, 101) * .32 * dust[..., None]
+    height = .008 * smooth(0, .016, gap - width) * rng.uniform(.5, 1.3, count)[owner] + .006 * layer * inside + .0004 * sand * (1 - inside)
     tilt = rng.normal(0, .014, (count, 2))[owner]
     finish("souqPave", tone, height, size, nx + tilt[..., 0] / .7 * inside, ny + tilt[..., 1] / .7 * inside, .7, 1.0)
 say("done")
