@@ -1,5 +1,5 @@
-import { readFileSync as read, writeFileSync as write, mkdirSync, existsSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { readFileSync as read, writeFileSync as write, mkdirSync, existsSync, rmSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { build } from 'esbuild'
 // node build.mjs          the site folder and the offline page
@@ -66,7 +66,7 @@ const bundle = async (entry) => {
       globalName: 'fayfaWorldModule',
       footer: { js: 'globalThis.fayfaWorld=fayfaWorldModule;' },
     }),
-    define: { DEBUG: String(!release), PACKS: '__PACKS__' },
+    define: { DEBUG: String(!release), PACKS: '__PACKS__', PACK_FILES: '__PACK_FILES__' },
     plugins: [
       {
         name: 'packs',
@@ -98,15 +98,20 @@ const pack = (names) => {
 // Loaded by the race alone.
 world.used.delete('assets/terrain/relief.bin')
 const both = [...world.used].filter((n) => race.used.has(n)).sort()
-const packs = {
-  shared: pack(both),
-  world: pack([...world.used].filter((n) => !race.used.has(n)).sort()),
-  race: pack([...race.used].filter((n) => !world.used.has(n)).sort()),
+const lists = {
+  shared: both,
+  world: [...world.used].filter((n) => !race.used.has(n)).sort(),
+  race: [...race.used].filter((n) => !world.used.has(n)).sort(),
 }
+const packs = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, pack(v)]))
 const sizes = Object.fromEntries(Object.entries(packs).map(([k, v]) => [k, v.length]))
 const app = shell.code
   .replace('__PACKS__', JSON.stringify(sizes))
   .replaceAll('__PACKS__', JSON.stringify(sizes))
+  .replaceAll(
+    '__PACK_FILES__',
+    JSON.stringify(Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.map((n) => [n, read(n).length])])))
+  )
 const search =
   'لعبة استكشاف ثلاثية الأبعاد في المتصفح لجبال فيفاء بمنطقة جازان: قيادة على طرق جبلية حقيقية، ومشي بين المدرجات وسوق النفيعة، وخريطة وإرشاد. تعمل بلوحة المفاتيح واللمس. Open-world driving and walking game set in the Fayfa mountains, with day, sunset, night and sea-of-cloud weather, plus the original race.'
 const poster = existsSync('assets/world/poster.jpg') ? read('assets/world/poster.jpg') : Buffer.alloc(0)
@@ -126,7 +131,14 @@ write(join(out, 'index.html'), page(false))
 write(join(out, 'world.js'), world.code)
 write(join(out, 'race.js'), race.code)
 write(join(out, 'poster.jpg'), poster)
-for (const [k, v] of Object.entries(packs)) write(join(out, k + '.bin'), v)
+for (const name of Object.values(lists).flat()) {
+  const data = name.endsWith('.bin'),
+    to = join(out, data ? name.replace(/bin$/, 'json') : name)
+  mkdirSync(dirname(to), { recursive: true })
+  write(to, data ? JSON.stringify(read(name).toString('base64')) : read(name))
+}
+// Packs written by earlier builds.
+for (const k of Object.keys(packs)) rmSync(join(out, k + '.bin'), { force: true })
 const single = page(true)
 if (release || args.includes('offline')) write(release ? 'Fayfa Trails.html' : 'debug.html', single)
 const kb = (n) => Math.round(n / 1024) + ' kB'

@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('.', import.meta.url))
 const site = new URL('site/', import.meta.url)
 const types = {
-  'index.html': 'text/html; charset=utf-8',
-  'poster.jpg': 'image/jpeg',
-  'world.js': 'text/javascript',
-  'race.js': 'text/javascript',
-  'shared.bin': 'application/octet-stream',
-  'world.bin': 'application/octet-stream',
-  'race.bin': 'application/octet-stream',
+  html: 'text/html; charset=utf-8',
+  js: 'text/javascript',
+  json: 'application/json',
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
 }
 let changed = true
 
@@ -32,15 +32,17 @@ for (const file of ['src', 'assets', 'build.mjs', 'LICENSE']) {
 
 const server = createServer((request, response) => {
   const path = request.url.split('?')[0],
-    name = path === '/' ? 'index.html' : path.slice(1)
-  if (!['GET', 'HEAD'].includes(request.method) || !Object.hasOwn(types, name)) {
+    name = path === '/' ? 'index.html' : path.slice(1),
+    // A single dot, so no address can climb out of the site folder.
+    type = types[/^[\w/-]+\.(\w+)$/.exec(name)?.[1]]
+  if (!['GET', 'HEAD'].includes(request.method) || !type) {
     response.writeHead(path === '/favicon.ico' ? 204 : 404).end()
     return
   }
   try {
     if (name === 'index.html') rebuild()
     response.writeHead(200, {
-      'Content-Type': types[name],
+      'Content-Type': type,
       'Cache-Control': 'no-store',
     })
     if (request.method === 'HEAD') return response.end()

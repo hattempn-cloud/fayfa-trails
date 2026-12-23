@@ -1,5 +1,6 @@
-// Binary asset packs: a JSON index, then the files. Online they are fetched
-// with real progress; the offline page carries the same bytes as base64.
+// The offline page carries binary packs as base64: a JSON index, then the
+// files. Online every picture and sound is a file of its own, because some
+// hosts refuse unknown binary files to visitors. Data files travel as text.
 const files = new Map(),
   urls = new Map(),
   mime = { webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png' }
@@ -43,25 +44,31 @@ export async function getPack(name, size, progress) {
     openPack(b)
     return
   }
-  const r = await fetch(name + '.bin')
-  if (!r.ok) throw Error(name + ' ' + r.status)
-  if (!r.body?.getReader) {
-    const b = new Uint8Array(await r.arrayBuffer())
-    progress(size)
-    return openPack(b)
+  const queue = [...PACK_FILES[name]]
+  let got = 0
+  const work = async () => {
+    for (let next; (next = queue.shift()); ) {
+      const b = await getFile(...next)
+      files.set(next[0], b)
+      progress((got += b.length))
+    }
   }
-  const out = new Uint8Array(size),
-    reader = r.body.getReader()
-  let at = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    out.set(value, at)
-    at += value.length
-    progress(at)
+  await Promise.all(Array.from({ length: 8 }, work))
+}
+// A phone connection may drop one of many files, so each gets three tries.
+async function getFile(name, size, tries = 3) {
+  try {
+    const data = name.endsWith('.bin'),
+      r = await fetch(data ? name.replace(/bin$/, 'json') : name)
+    if (!r.ok) throw Error(name + ' ' + r.status)
+    const b = data ? fromBase64(await r.json()) : new Uint8Array(await r.arrayBuffer())
+    if (b.length !== size) throw Error(name + ' incomplete')
+    return b
+  } catch (e) {
+    if (tries < 2) throw e
+    await new Promise((ok) => setTimeout(ok, 400))
+    return getFile(name, size, tries - 1)
   }
-  if (at !== size) throw Error(name + ' incomplete')
-  openPack(out)
 }
 // Code runs from its own file, or from an inert tag in the offline page.
 export function runScript(name) {
