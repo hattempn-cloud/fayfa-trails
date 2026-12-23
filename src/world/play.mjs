@@ -29,7 +29,7 @@ import { Traffic } from './traffic.mjs'
 import { weathers } from './weather.mjs'
 import { Governor, levels } from './quality.mjs'
 import { landmarks, toLocal } from './geo.mjs'
-import { pavement, inPoly, terrace, tree } from './bazaarPlan.mjs'
+import { pavement, inPoly, terrace, tree, gatePoint, gateYaw } from './bazaarPlan.mjs'
 
 export const STEP = 1 / 120
 // Aligned with the right-hand lane at the Bardan viewpoint approach.
@@ -330,7 +330,21 @@ export class Play {
     this.notify('recovered')
   }
   // Move the whole party to a landmark's arrival point.
+  startAtGate() {
+    this.guide.set(null)
+    this.travel(places.find(p=>p.id==='market'))
+    const [x,z]=gatePoint(0,2.93)
+    this.mode=this.controls.mode='walk'
+    this.walker.place(x,z,-gateYaw)
+    this.walker.pitch=0
+    this.safe.foot={x,z}
+    this.gateIntro={x,z,d:1}
+    this.refresh()
+    this.sync(1)
+    this.camera(.02,true)
+  }
   travel(place) {
+    this.gateIntro=null
     const s = this.world.street.stops[place.id] ?? this.ground.net.snap(place.x, place.z)
     this.mode = 'drive'
     this.aerial = false
@@ -543,6 +557,19 @@ export class Play {
       )
       cam.rotation.set(w.pitch, -w.yaw, 0, 'YXZ')
       fov = 66 + run * 4
+        // Establishing view from the street. The player stays off the road
+        // and the camera moves in on the first step or look.
+        if(this.gateIntro){
+          const g=this.gateIntro
+          if(hypot(p.x-g.x,p.z-g.z)>.035||abs(w.yaw+gateYaw)+abs(w.pitch)>.017||g.d<1)
+            g.d=max(0,g.d-dt*1.55)
+          const d=smooth(0,1,g.d)
+          cam.position.x+=sin(gateYaw)*3.36*d
+          cam.position.z+=cos(gateYaw)*3.36*d
+          cam.rotation.x+=.062*d
+          fov-=6*d
+          if(!g.d)this.gateIntro=null
+        }
     } else if (this.view === 2) {
       const yaw = v.yaw,
         c = (this.seat ??= {

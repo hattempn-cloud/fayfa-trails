@@ -5,6 +5,8 @@ export const words = {
     'Follow the bends from Bardan through the terraces of Fayfa. Park by Al Nafiah market and walk to the old fig tree.',
   ],
   explore: ['ابدأ الاستكشاف', 'Start exploring'],
+  atGate: ['ابدأ من بوابة سوق النفيعة', 'Start at the market gate'],
+  forkNote: ['مشيًا · محل وفرعان عند المدخل', 'On foot · Explore both passages'],
   continue: ['متابعة', 'Continue'],
   race: ['السباق', 'Race'],
   raceNote: ['سباق فيفاء الأصلي', 'The original Fayfa Rush'],

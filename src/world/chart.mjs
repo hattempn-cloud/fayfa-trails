@@ -3,7 +3,7 @@ import { toLocal, landmarks, trust, toGeo } from './geo.mjs'
 import { HX, HZ } from './ground.mjs'
 import { parks, parkFor } from './parks.mjs'
 import { path as walk, extent } from './trail.mjs'
-import { plan, tree, stairSteps, A, terrace, flight as access } from './bazaarPlan.mjs'
+import { plan, gateSteps, tree, stairSteps, A, terrace, flight as access } from './bazaarPlan.mjs'
 // The interactive map and the corner map. Both are drawn from the game's own
 // terrain and road graph, so what is shown is what can be driven.
 const STEP = 8
@@ -57,7 +57,7 @@ function marketPlan() {
   const deck = new Path2D()
   polygon(deck,terrace)
   const upstairs={lo:A,hi:tree.y,w:access.w,from:[access.x,access.z],to:[access.x,access.z+access.run]}
-  for (const flight of [...plan.stairs,upstairs]) {
+  for (const flight of [...plan.stairs,gateSteps,upstairs]) {
     const { from, to, w } = flight, { n } = flight===upstairs ? access : stairSteps(flight)
     const dx = to[0] - from[0], dz = to[1] - from[1]
     const span = w / (2 * hypot(dx, dz))
