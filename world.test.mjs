@@ -286,11 +286,12 @@ test('stairs are climbed and walls hold', () => {
   assert.ok(stairSteps(s).rise < 0.2)
   w.place(s.to[0] + 1, s.to[1], dir)
   const top = w.p.y
-  for (let i = 0; i < 360; i++) w.step({ x: 0, y: 1 }, 1 / 60)
-  assert.ok(top - w.p.y > 1.8, 'went down one flight')
+  // Stop on the landing in front of the old house, before its facade.
+  for (let i = 0; i < 125; i++) w.step({ x: 0, y: 1 }, 1 / 60)
+  assert.ok(abs(top - w.p.y - 4*.17)<.005, 'went down all four steps')
   w.yaw = dir + PI
-  for (let i = 0; i < 420; i++) w.step({ x: 0, y: 1 }, 1 / 60)
-  assert.ok(abs(w.p.y - top) < 0.3, 'and back up')
+  for (let i = 0; i < 163; i++) w.step({ x: 0, y: 1 }, 1 / 60)
+  assert.ok(abs(w.p.y - top) < .005, 'and back up')
   w.place(40, 84.6, -PI / 2)
   solids.box(35, 84, 0.3, 4, 0, w.p.y - 1, w.p.y + 3)
   for (let i = 0; i < 360; i++) w.step({ x: 0, y: 1 }, 1 / 60)
@@ -389,3 +390,12 @@ test('the bazaar is walkable to the lookout, around Taif House and onto the cafe
   }
 })
 
+test('no source text was saved with the wrong encoding', async () => {
+  const { readdirSync, readFileSync: read } = await import('node:fs')
+  for (const dir of ['src/', 'src/world/'])
+    for (const f of readdirSync(new URL(dir, import.meta.url))) {
+      if (!/\.(mjs|css|html)$/.test(f)) continue
+      const text = read(new URL(dir + f, import.meta.url), 'utf8')
+      assert.doesNotMatch(text, /[\u00d8\u00d9][\u0080-\u00ff\u0152-\u2122]/, dir + f)
+    }
+})

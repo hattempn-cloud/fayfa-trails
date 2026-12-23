@@ -50,7 +50,8 @@ function twigs(geo) {
   g.computeVertexNormals()
   return g
 }
-export function plantFig(group) {
+// `court` holds the leaf sprays of the small courtyard tree: x, y, z, width.
+export function plantFig(group, court = []) {
   const { x, y, z } = tree.base,
     r = rng(3331)
   for (let i = 0; i < 6; i++) r()
@@ -64,7 +65,7 @@ export function plantFig(group) {
   leaves.shadowSide = T.DoubleSide
   // Broad sprays at the ends of the limbs, with a few smaller ones between.
   const sprays = talqah.ends.filter(([, , , s], i) => s > 0.65 || i % 7 === 0)
-  const crown = new T.InstancedMesh(kind.branches, leaves, sprays.length),
+  const crown = new T.InstancedMesh(kind.branches, leaves, sprays.length + court.length),
     m = new T.Matrix4(),
     e = new T.Euler(),
     q = new T.Quaternion(),
@@ -80,6 +81,15 @@ export function plantFig(group) {
     )
     crown.setMatrixAt(i, m)
     crown.setColorAt(i, tint.clone().lerp(dry, r() * 0.45).multiplyScalar(0.74 + r() * 0.42))
+  })
+  court.forEach(([px, py, pz, w], i) => {
+    m.compose(
+      V(px, py - w * 0.54, pz),
+      q.setFromEuler(e.set((r() - 0.5) * 0.3, r() * TAU, (r() - 0.5) * 0.3)),
+      V(w, w * 0.87, w)
+    )
+    crown.setMatrixAt(sprays.length + i, m)
+    crown.setColorAt(sprays.length + i, tint.clone().multiplyScalar(0.76 + r() * 0.36))
   })
   crown.name = 'Talqah crown'
   crown.castShadow = crown.receiveShadow = true

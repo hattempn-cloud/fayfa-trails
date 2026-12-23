@@ -8,7 +8,7 @@ import { taif } from './bazaarPlan.mjs'
 export function taifHouse(m) {
   const { x, y, z, w, d, yaw } = taif
   const k = m.k, random = rng(41291)
-  const plaster = 0xb19672, white = 0xe2d8c4, stone = 0x67655f, dark = 0x28221d
+  const plaster = 0x9d886c, white = 0xe2d8c4, stone = 0x67655f, dark = 0x28221d
   const timber = 0x69452c, bronze = 0x533b26, iron = 0x372d28
   const slate = [0x565552, 0x494846, 0x655f55, 0x656364, 0x5c5750]
   const lime = [0xded8c8, 0xf5ebdd, 0xc7bca6, 0xe9decd]

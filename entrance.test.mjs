@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { rng } from './src/core.mjs'
-import { A, gatePoint, gateSteps, gateYaw, leftFork, plan, rightFork } from './src/world/bazaarPlan.mjs'
+import { A, gatePoint, gateSteps, gateYaw, leftFork, plan, rightFork, lower, houseRoutes, fourSteps, taif, stairSteps, inPoly } from './src/world/bazaarPlan.mjs'
 import { Solids } from './src/world/collide.mjs'
 import { Ground } from './src/world/ground.mjs'
 import { Kit } from './src/world/kit.mjs'
@@ -21,6 +21,8 @@ m.paving()
 plan.shops.forEach((b, i) => m.shop(b, i))
 m.gate()
 m.edges()
+m.square()
+m.lookout()
 
 const [gx, gz] = gatePoint(0, 0)
 const depth = (x, z) => (x - gx) * Math.sin(gateYaw) + (z - gz) * Math.cos(gateYaw)
@@ -122,4 +124,66 @@ test('entrance geometry and surface attributes stay finite',()=>{
   for(const data of [m.k.p,m.k.n,m.k.c,m.k.f])assert.ok(data.every(Number.isFinite))
   assert.ok(m.k.i.every(i=>i>=0 && i<m.k.p.length/3))
   assert.equal(plan.shops.filter(b=>b.entry).length,1)
+})
+
+test('four 17 cm risers connect the shop level to the two chairs and Taif House',()=>{
+  const {n,rise}=stairSteps(fourSteps)
+  assert.equal(n,4)
+  assert.ok(Math.abs(rise-.17)<1e-6)
+  assert.equal(m.seats.length,2)
+  for(const s of m.seats){
+    assert.ok(s.x<fourSteps.from[0] && s.x>taif.x+taif.d/2)
+    assert.ok(Math.abs(ground.height(s.x,s.z)-lower)<.01)
+    assert.ok(solids.push({x:s.x+.06,z:s.z},.30,lower,lower+1.78,.46))
+  }
+  for(const z of [78.4,79.1,79.8]){
+    const w=new Walker(ground,solids)
+    w.place(-9.7,z,-Math.PI/2)
+    const levels=new Set()
+    while(w.p.x> -12.5 && levels.size<10){
+      const start=w.p.x
+      w.step({y:1},1/120)
+      assert.ok(w.p.x<start && w.grounded && !w.climb)
+      levels.add(Math.round((A-w.p.y)*100))
+    }
+    assert.deepEqual([...levels],[0,17,34,51,68])
+  }
+})
+
+test('the house blocks the centre and both sides lead to the two wings of the lookout',()=>{
+  const player=new Walker(ground,solids)
+  player.place(-15.2,79.6,-Math.PI/2)
+  for(let i=0;i<360;i++)player.step({y:1},1/120)
+  assert.ok(player.p.x > taif.x+taif.d/2 && player.p.x < -18)
+  for(const route of houseRoutes){
+    const line=[[-12.21,79.1],...[...route,8,9].flatMap(i=>plan.lanes[i].pts),[-51,85.35],[-60,85.35],
+      [-61,72.4],[-68.35,72.55],[-68.35,93.95],[-58,93.95],[-58,85.35]]
+    player.place(...line[0])
+    for(const [x,z] of [...line,...line.slice().reverse()]){
+      const dist=()=>Math.hypot(x-player.p.x,z-player.p.z)
+      for(let i=0;i<1800&&dist()>.1;i++){
+        player.yaw=Math.atan2(x-player.p.x,player.p.z-z)
+        player.step({y:Math.min(1,dist()*2)},1/120)
+        assert.ok(!player.climb && player.grounded && Math.abs(player.p.y-lower)<.05,JSON.stringify({pos:player.p,x,z}))
+      }
+      assert.ok(dist()<.11,'Blocked near '+player.p.toArray()+' going to '+[x,z])
+    }
+  }
+})
+
+test('the L-shaped floor has a cutout, two long valley edges, and one unobstructed entrance',()=>{
+  const {poly}=plan.squares[1]
+  assert.equal(poly.length,6)
+  let area=0
+  for(let i=0;i<6;i++){
+    const [x,z]=poly[i],[u,v]=poly[(i+1)%6]
+    assert.ok(x===u || z===v)
+    area+=x*v-u*z
+  }
+  assert.ok(Math.abs(area)/2>600)
+  assert.ok(inPoly(-65,72,poly) && inPoly(-41,93,poly) && !inPoly(-44,76,poly))
+  assert.equal([...m.rimPosts.values()].filter(post=>post.used===1).length,2)
+  for(const z of [84.14,85.35,86.56])assert.ok(!solids.push({x:-39.25,z},.3,lower,lower+1.78,.46))
+  for(const [x,z] of [[-69.22,82],[-61,69.76],[-54.12,76],[-48,80.94],[-39.32,92],[-66,95.85]])
+    assert.ok(solids.push({x,z},.3,lower,lower+1.78,.46))
 })

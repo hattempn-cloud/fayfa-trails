@@ -16,7 +16,7 @@ function rim(m, { poly, y }) {
     for (let j = 0; j < n; j++) {
       const x = (j + .5) * width
       k.box(x, -.229, -.026, width - .009, .219, .071, j % 3 ? 0x74533b : 0x664b37,
-        K.wood, {s: a[0] + j * 1.27})
+        K.plank, {s: a[0] + j * 1.27})
       for (const end of [-1, 1]) {
         const u = x + end * (width / 2 - .08)
         k.rod([u,-.12,-.055], [u,-.12,-.074], .019, 0x524b43, K.iron, 5)
@@ -70,12 +70,12 @@ export function unfinished(m, s) {
     k.frame(x, s.y, z, yaw)
     m.solids.box(x, z, length / 2 + .065, .385, yaw, s.y - .06, s.y + .092 + rows * .054)
     for (const e of [-1, 1])
-      k.box(e * length * .31, 0, 0, .118, .092, .724, boards[3], K.wood)
+      k.box(e * length * .31, 0, 0, .118, .092, .724, boards[3], K.plank)
     for (let row = 0; row < rows; row++)
       for (let i = 0; i < (row === rows - 1 ? 2 : 3); i++) {
         const l = length - row * .093 - random() * .15
         k.box((random() - .5) * .13, .092 + row * .054, (i - 1) * .215,
-          l, .054, .196, boards[(i + row * 2) % 5], K.wood,
+          l, .054, .196, boards[(i + row * 2) % 5], K.plank,
           { yaw: row === rows - 1 ? -.034 : 0, s: random() * 2 })
       }
   }
