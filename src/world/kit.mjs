@@ -138,7 +138,8 @@ const color = `
   tone=texture2D(uSigns,st).rgb;
   float gild=smoothstep(.15,.68,tone.r);
   shine=.06+.36*gild;
-  emit=tone*gild*(.043+uNight*.105);
+  tone*=1.-.8*gild*uNight;
+  emit=tone*gild*.043;
   // Blue-white backlight behind the cut metal script, with a broader penumbra.
   float rim=textureLod(uSigns,st,3.2).r+.64*textureLod(uSigns,st,4.5).r;
   emit+=vec3(.36,.452,1.)*max(.0,rim-.093)*(1.-gild)*1.68*uNight;
@@ -294,7 +295,7 @@ const light = `
    lit+=2.25*exp(-dot(dp.xz,dp.xz)/spread)/(1.+dp.y*dp.y);
    vec3 wash=vec3(local.x-4.74,vW.y-1619.46,min(abs(local.y+4.905),abs(local.y+9.04)));
    lit+=1.87*exp(-dot(wash,wash)*4.7);
-   vec3 spill=vec3(1.,.68,.435)*(3.19*lit/(1.+lit*1.13));
+   vec3 spill=vec3(1.,.805,.625)*(2.86*lit/(1.+lit*1.13));
    if(vW.x < -10. && vW.x > -32.){
      // Deeper shadow above the timber arms and by the steps.
      float height=vW.y-1618.62;
