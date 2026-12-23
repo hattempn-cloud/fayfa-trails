@@ -314,7 +314,7 @@ export class Market {
     const w = b.w,
       d = b.d,
       f = d / 2
-    const main = b.lane <= 3
+    const main = b.lane <= 3 || b.lane===7 || b.lane===15
     const tall = r() < 0.34 && b.lane !== 20 && b.lane !== 4 && !main ? 1 : 0,
       h = 3.25 + r() * 0.5,
       finish = r() < 0.72 || main ? K.rubble : K.mud,
@@ -803,15 +803,15 @@ export class Market {
       this.solids.disc(x, z, 0.12, y - 0.1, y + height)
     }
     // Keep the sightline over the low crosspieces open. There is no roof.
-    k.box(0, 0.98, 0.12, L + 0.09, 0.136, 0.082, 0x674831, K.wood, { skip: 'u', s: ax })
-    k.box(0, 2.73, -0.14, L + 0.15, 0.175, 0.119, timbers[mark % 5], K.wood, { skip: 'u', s: az })
+    k.box(0, 0.93, 0.12, L + 0.09, 0.105, 0.082, 0x674831, K.plank, { skip: 'u', s: ax })
+    k.box(0, 2.73, -0.14, L + 0.15, 0.175, 0.119, timbers[mark % 5], K.plank, { skip: 'u', s: az })
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) * bay - L / 2, t = mark + i * 3
       const rows = (t % 5) + 1
       for (let row = 0; row < rows; row++) {
         const end = row === rows - 1 && t % 2 === 0 ? bay * 0.27 : 0
         k.box(u - end / 2, 0.045 + row * 0.161, 0.118, bay - 0.012 - end, 0.153, 0.056,
-          timbers[(row + t + 2) % 5], K.wood, { s: 0.29 * row + ax })
+          timbers[(row + t + 2) % 5], K.plank, { s: 0.29 * row + ax })
       }
       if (bay > 1.35 && (mark + i) % 4 === 1)
         k.rod([u - bay * 0.48, 0.22, -0.146], [u + bay * 0.48, 2.72, -0.146],
@@ -1137,7 +1137,7 @@ export class Market {
       alphaTest: 0.27,
     })
     leaves.shadowSide = T.DoubleSide
-    const crown = new T.InstancedMesh(kind.branches, leaves, ends.length + 14),
+    const crown = new T.InstancedMesh(kind.branches, leaves, ends.length + 14 + this.courtLeaves.length),
       m = new T.Matrix4(),
       e = new T.Euler(),
       q = new T.Quaternion()
@@ -1156,6 +1156,7 @@ export class Market {
       const a = (i / 14) * TAU
       put(cos(a) * (1.4 + r() * 4), 7.6 + r() * 1.4, sin(a) * (1.4 + r() * 4), 5.4, 4.2)
     }
+    for(const [u,h,v,w] of this.courtLeaves)put(u-x,h-y-.3,v-z,w,w*.87)
     crown.count = n
     crown.castShadow = crown.receiveShadow = true
     crown.computeBoundingSphere()

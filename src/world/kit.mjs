@@ -21,6 +21,7 @@ export const K = {
   basalt: 14,
   brassSign: 15,
   aged: 16,
+  plank: 17,
 }
 const vertexHead = 'attribute vec3 aFinish;attribute vec3 color;varying vec3 vFinish;varying vec3 vPaint;\n'
 const head = `
@@ -41,7 +42,7 @@ const color = `
   vec3 stoneR=texture2D(uStoneN,st*.47).xyz*2.-1.;
   float n=stoneR.z*.53+.53;
   bumps=stoneR.xy*.94;
-  if(abs(vW.x-25.)<23. && abs(vW.z-82.)<14. && vW.y>1618.7){
+  if(abs(vW.x-9.)<39. && abs(vW.z-82.)<14. && vW.y>1618.5){
     // Split facing stone. A large joint pattern with finer mineral detail.
     vec2 uv=st*vec2(.198,.268);
     vec2 cell=uv+(texture2D(uNoise,st*.76).ar-.5)*.0067+(a1.gr-.5)*.018;
@@ -135,7 +136,7 @@ const color = `
   float gild=smoothstep(.15,.68,tone.r);
   shine=.06+.36*gild;
   emit=tone*gild*(.043+uNight*.6);
- }else{
+ }else if(kind<16.5){
   // Lime and earthen render wearing off the older courses beneath it.
   vec2 uv=st*vec2(.243,.36);
   vec4 n1=texture2D(uNoise,uv*.45),n2=texture2D(uNoise,uv*2.36);
@@ -144,14 +145,23 @@ const color = `
   vec3 chalk=texture2D(uStucco,uv*1.63).rgb/vec3(.2747,.2261,.156);
   float n=.67*n1.a+.22*n2.g+.11*texture2D(uNoise,uv*13.).a;
   float h=vW.y-1618.62;
-  float boundary=.425+.11*exp(-.78*max(h,0.))+.053*sin(h*1.37);
+  float boundary=.427+.115*exp(-.78*max(h,0.))+.032*sin(h*1.37);
   float exposed=1.-smoothstep(boundary-.018,boundary+.016,n);
   vec3 render=tone*mix(vec3(1.),chalk,.62)*(.59+.78*n1.r+.17*n2.a);
   vec3 base=vec3(.54,.66,.786)*slate*mix(.64,1.41,n2.a);
   tone=mix(render,base,exposed);
   dent=.995-.39*(1.-smoothstep(.002,.024,abs(n-boundary)));
   bumps=mix((n2.ar-.5)*.27,stoneNormal.xy*1.16,exposed);
-  tone*=.56+.44*smoothstep(-.02,1.25,h);
+  tone*=.63+.37*smoothstep(-.02,1.25,h);
+ }else{
+  // Long grain on individual sawn boards, including end splits.
+  float swirl=texture2D(uNoise,st*vec2(.094,.79)).a;
+  vec2 grain=vec2(st.x*.096,st.y*2.61+swirl*.126);
+  vec3 layers=texture2D(uNoise,grain).rgb;
+  float split=texture2D(uNoise,grain*vec2(2.45,3.7)).a;
+  tone*=(.52+.79*layers.r+.19*split)*mix(1.,.52,smoothstep(.78,.93,split));
+  bumps=vec2((layers.g-.5)*.07,(split-.5)*.25);
+  shine=.046;
  }
  if(kind==3. && vW.x < -10. && vW.x > -32.){
    float d=length(max(abs(vW.xz-vec2(-21.8,79.7))-vec2(3.15,3.4),0.));

@@ -1,4 +1,4 @@
-import { atan2, hypot, sin, cos } from '../core.mjs'
+import { atan2, hypot, sin, cos, rng } from '../core.mjs'
 import { K } from './kit.mjs'
 import { lower, taifSeats } from './bazaarPlan.mjs'
 
@@ -31,6 +31,22 @@ function chair(m, {x,z,yaw}, i){
 }
 export function landing(m){
   taifSeats.forEach((c,i)=>chair(m,c,i))
+  // Slender courtyard tree behind the two chairs. Its crown uses the same
+  // leaf instances as the fig, but starts lower and stays clear of the door.
+  const treeX=-17.91,treeZ=83.72
+  const k=m.k.frame(treeX,lower,treeZ),r=rng(1431)
+  m.courtLeaves=[]
+  k.lathe(0,-.065,0,[[.513,0],[.541,.396],[.555,.429],[.555,.481],[.424,.481],[.421,.369]],0x726457,K.rubble,16)
+  k.lathe(0,.34,0,[[.422,0],[.423,.034],[.003,.055]],0x44362a,K.goods,16)
+  m.solids.disc(treeX,treeZ,.54,lower-.12,lower+.48)
+  m.solids.disc(treeX,treeZ,.208,lower,lower+4.18)
+  k.tube([[0,.31,0,.194],[-.1,1.1,0,.146],[0,2.04,.074,.133],[-.187,3.41,0,.087],[0,4.7,.149,.067]],0x6c5541,K.bark,9)
+  for(let i=0;i<10;i++){
+    const a=i*2.4, h=2.16+r()*.95, w=.91+r()*1.16, up=1.27+r()*2.48
+    const u=cos(a)*w,v=sin(a)*w
+    k.tube([[-.12,h,0,.085],[u*.34,h+.59,v*.32,.061],[u*.62,h+up*.8,v*.8,.038],[u,h+up,v,.016]],0x654d37,K.bark)
+    m.courtLeaves.push([treeX+u,lower+h+up+.1,treeZ+v,2.04+r()*.74])
+  }
   // Follow the path edges with low slate walls. The mitred outer corner
   // joins the two straight sections without projecting into the walking line.
   const curb=(a,b,height=.57)=>{
