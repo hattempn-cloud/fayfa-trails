@@ -3,7 +3,7 @@ import { toLocal, landmarks, trust, toGeo } from './geo.mjs'
 import { HX, HZ } from './ground.mjs'
 import { parks, parkFor } from './parks.mjs'
 import { path as walk, extent } from './trail.mjs'
-import { plan, gateSteps, taif, taifSeats, fourSteps, tree, stairSteps, A, terrace, flight as access } from './bazaarPlan.mjs'
+import { plan, gateSteps, taif, taifSeats, fourSteps, sideRamp, seatSteps, tree, stairSteps, A, terrace, flight as access } from './bazaarPlan.mjs'
 // The interactive map and the corner map. Both are drawn from the game's own
 // terrain and road graph, so what is shown is what can be driven.
 const STEP = 8
@@ -54,6 +54,7 @@ function marketPlan() {
       }
     }
   }
+  for(const {x0,x1,z0,z1} of [sideRamp,...seatSteps])paving.rect(x0,z0,x1-x0,z1-z0)
   const oldHouse=new Path2D()
   polygon(oldHouse,plan.corners(taif))
   const deck = new Path2D()
@@ -126,7 +127,7 @@ function drawMarket(g, p, k) {
   ink(p.oldHouse,'#543724',edge*1.4)
   if(k>3.5){
     g.fillStyle='#634430'
-    for(const chair of taifSeats)g.fillRect(chair.x-.38,chair.z-.24,.76,.48)
+    for(const chair of taifSeats)g.fillRect(chair.x-chair.width/2,chair.z-.24,chair.width,.48)
   }
   wash(p.deck, '#b98456')
   ink(p.deck, '#50361c', edge)

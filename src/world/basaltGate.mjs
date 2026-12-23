@@ -140,16 +140,26 @@ function drum(k,x,y0,y1,radius,r,white=false){
 }
 
 function column(k,x,r) {
-  const cap=0x48413e, band=0xd8c4a5
+  const cap=0x48413e, band=0xffe4ba
   drum(k,x,-.07,1.04,.47,r)
   drum(k,x,1.04,1.14,.483,r,true)
   drum(k,x,1.15,4.22,.354,r)
   drum(k,x,4.23,4.414,.372,r,true)
   for(const [y,rad] of [[1.019,.489],[1.15,.488],[4.205,.383],[4.435,.386]]){
     k.lathe(x,y,0,[[rad-.036,-.025],[rad,-.012],[rad,.014],[rad-.035,.035]],cap,K.iron,40)
-    k.lathe(x,y,0,[[rad+.001,-.008],[rad+.001,.008]],band,K.glow,40)
+    // A diffuser set under each band of pale stone. The upper trim
+    // stays dark, so the two narrow rings remain legible after bloom.
+    if(y<1.1 || (y>4 && y<4.3))
+      k.lathe(x,y,0,[[rad-.009,-.017],[rad+.003,-.011],[rad+.003,.01],[rad-.006,.016]],band,K.led,40)
   }
   k.lathe(x,1.16,0,[[.46,-.035],[.473,.025],[.42,.065],[.347,.069]],cap,K.rubble,40)
+  // Paired small uplights rest on the projecting stone base.
+  for(const side of [-1,1]){
+    const u=x+side*.153
+    k.box(u,1.218,.389,.048,.044,.048,0x252632,K.iron)
+    k.box(u,1.256,.389,.097,.056,.072,0x212129,K.iron,{yaw:side*.33})
+    k.box(u,1.314,.389,.078,.006,.054,0xffdfaa,K.led,{yaw:side*.33})
+  }
   k.lathe(x,4.43,0,[[.367,-.01],[.367,.089],[.338,.115],[.001,.115]],cap,K.basalt,40)
 }
 
@@ -170,7 +180,7 @@ function pot(k,x,y,z,r){
   }
 }
 
-export function basaltGate(m) {
+export function basaltGate(m,signUv) {
   const [X,Z]=gatePoint(0,0), k=m.k.frame(X,A,Z,gateYaw),r=rng(30871)
   for(const e of [-1,1]){
     column(k,e*2.06,r)
@@ -181,7 +191,7 @@ export function basaltGate(m) {
   slab(k)
   pot(k,1.88,.048,.785,r)
   m.solids.disc(...gatePoint(1.88,.785),.268,A-.2,A+.43)
-  entryWalls(m,k,r)
+  entryWalls(m,k,r,signUv)
 }
 
 export const SIGN_HEIGHT = 4096

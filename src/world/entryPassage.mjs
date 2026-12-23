@@ -172,9 +172,14 @@ export function entryPassage(m, signUv) {
   // A single weathered sign on the projecting course of lighter stone.
   k.box(0,3.401,-7.816,2.064,.789,.073,bronze,K.iron,{skip:'u'})
   k.quad([-1.017,3.414,-7.771],[1.017,3.414,-7.771],
-    [1.017,4.178,-7.771],[-1.017,4.178,-7.771],0xffffff,K.sign,signUv(1664,512))
+    [1.017,4.178,-7.771],[-1.017,4.178,-7.771],0xffffff,K.litSign,signUv(1664,512))
+  for(const x of [-.66,.66]){
+    k.box(x,4.217,-7.658,.045,.047,.255,bronze,K.iron)
+    k.box(x,4.196,-7.537,.154,.054,.172,0x332b25,K.iron,{skip:'u'})
+    k.box(x,4.184,-7.537,.124,.015,.136,0xffdda3,K.led,{skip:'u'})
+  }
 
-  const iron=0x282423, glass=0xf3d6a8, ochre=0x985632, rust=0x8f4928
+  const iron=0x282423, glass=0xf3d6a8, ochre=0x884f32, rust=0x603322
   for (const side of [-1,1]) {
     // Dark hurricane lamps, each on a stepped mounting plate with a
     // curved bail, flared chimney and a wire guard around the glass.
@@ -205,12 +210,25 @@ export function entryPassage(m, signUv) {
         [u+.09*cos(q),3.171,-7.89+.09*sin(q)],.006,brass,K.iron,4)
     }
 
-    // Two narrow folded metal panels on the left, one hinged leaf on the right.
+    // Retain the open passage. The boards, studs, and fielded lower panels
+    // follow the hinges so neither jamb projects into the walkable opening.
     for(let leaf=0;leaf<(side<0?2:1);leaf++){
       const w=side<0?.555:.627
       frame(side*(1.132+leaf*.555),-8.074+leaf*.087,-side*(leaf?-.16:.21))
       const u=side*w/2
-      k.box(u,.04,0,w,2.552,.046,leaf?0x894a2e:ochre,K.goods)
+      k.box(u,.04,0,w,2.552,.046,leaf?0x804229:ochre,K.wood)
+      for(let column=0;column<3;column++){
+        const pitch=(w-.064)/3, x=u+(column-1)*pitch
+        k.box(x,.766,.029,pitch-.009,1.765,.021,column===1?0x8a4b2d:0x81462e,K.wood,{s:column*.17})
+        for(const h of [1.12,1.827,2.288]){
+          k.rod([x,h,.038],[x,h,.052],.023,0x5b3621,K.iron,7)
+          k.rod([x,h,.052],[x,h,.064],.021,0xaf7750,K.iron,7,.007)
+        }
+      }
+      k.box(u,.207,.034,w-.104,.469,.035,0x5a2c18,K.wood)
+      k.box(u,.229,.051,w-.153,.425,.024,0x9c5b36,K.wood)
+      k.box(u,.259,.064,w-.202,.365,.015,0x76402a,K.wood)
+      k.box(u,.707,.036,w-.041,.047,.037,0x64361e,K.plank)
       for(const e of [-1,1]){
         k.box(u+e*(w/2-.013),.052,.025,.025,2.537,.031,rust,K.iron)
         k.box(u,e<0?.045:2.565,.025,w,.025,.031,rust,K.iron)
@@ -221,8 +239,16 @@ export function entryPassage(m, signUv) {
         k.box(edge-side*.054,h,.042,.126,.033,.032,ochre,K.iron)
       }
       if(side>0){
-        k.box(u+.09,1.596,.036,.266,.031,.038,rust,K.iron)
-        k.box(u+.104,1.468,.047,.028,.147,.035,ochre,K.iron)
+        k.box(u+.065,1.56,.059,.188,.114,.032,bronze,K.iron)
+        k.rod([u+.063,1.593,.069],[u+.063,1.593,.136],.027,brass,K.iron)
+        const ring=[]
+        for(let i=0;i<=14;i++){
+          const a=i*PI/7
+          ring.push([u+.063+.111*cos(a),1.51+.085*sin(a),.116,.012])
+        }
+        k.tube(ring,0xb18458,K.iron,6)
+        k.box(u+.022,1.307,.067,.078,.082,.037,0xb29c73,K.iron)
+        k.box(u+.022,1.331,.088,.01,.023,.009,ebony,K.iron)
       }
     }
     frame()

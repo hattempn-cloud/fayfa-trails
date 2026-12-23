@@ -81,12 +81,18 @@ export function gateStair(m) {
     return max(y, A + rise * min(n, 1 + floor((t + .012) / tread)))
   })
 
-  // The dark opening on the left turns beneath a cream upper storey.
-  // Its hidden end and the upper landing are interpretations.
-  k.box(-4.18, -.45, back - .16, 4.9, 6.97, .32, cream, K.plaster)
-  solid(-4.18, back - .16, 4.9, .32, -.45, 6.97)
-  k.box(-6.51, -.48, -10.55, .62, 3.52, 2.38, 0x756d63, K.rubble)
-  solid(-6.51, -10.55, .62, 2.38, -.48, 3.52)
+  // Stop the landing wall at the return of the plastered row. Under
+  // the upper room the fork turns here into the four covered shops.
+  const jamb = -4.25, wallWidth = -1.73 - jamb, wallX = jamb + wallWidth / 2
+  k.box(wallX, -.45, back - .305, wallWidth, 6.97, .61, cream, K.plaster)
+  solid(wallX, back - .305, wallWidth, .61, -.45, 6.97)
+  k.box(jamb - .036, -.19, back - .305, .083, .442, .62, slate, K.rubble)
+  k.box(jamb - .036, 2.455, back - .305, .113, .225, .62, limestone, K.plaster)
+  k.box(-5.31, 2.57, back - .191, 2.25, .123, .403, trim, K.wood)
+  // Keep the side door on the near side of the first shop's lantern.
+  const doorSide = -6.42, doorAt = -9.77
+  k.box(doorSide - .235, -.48, doorAt - .06, .47, 3.52, 1.66, 0x756d63, K.rubble)
+  solid(doorSide - .235, doorAt - .06, .47, 1.66, -.48, 3.52)
   // Keep the soffit clear of the stair and the adjoining shop entrance.
   k.box(-5.28, 2.74, -9.92, 4.7, 4.03, 4.10, cream, K.plaster)
   solid(-5.28, -9.92, 4.7, 4.10, 2.74, 4.03)
@@ -115,7 +121,7 @@ export function gateStair(m) {
 
   const [tx, tz] = gatePoint(u, back)
   door(k.frame(tx, A + top, tz, gateYaw), .866)
-  const [gx, gz] = gatePoint(-6.2, -10.64)
+  const [gx, gz] = gatePoint(doorSide, doorAt)
   door(k.frame(gx, A + .016, gz, gateYaw + PI / 2), 1.12)
   k.frame()
 }

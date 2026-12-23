@@ -8,7 +8,7 @@ import { taif } from './bazaarPlan.mjs'
 export function taifHouse(m) {
   const { x, y, z, w, d, yaw } = taif
   const k = m.k, random = rng(41291)
-  const plaster = 0x9d886c, white = 0xe2d8c4, stone = 0x67655f, dark = 0x28221d
+  const plaster = 0x695847, white = 0xe2d8c4, stone = 0x67655f, dark = 0x28221d
   const timber = 0x69452c, bronze = 0x533b26, iron = 0x372d28
   const slate = [0x565552, 0x494846, 0x655f55, 0x656364, 0x5c5750]
   const lime = [0xded8c8, 0xf5ebdd, 0xc7bca6, 0xe9decd]
@@ -83,21 +83,23 @@ export function taifHouse(m) {
       const l=u-span/2,r=u+span/2,b=h+rise
       if(face===0 || (face===2 && column===0)) {
         // A broad hand-applied lime patch surrounds each narrow opening.
-        const margin=.435+random()*.084, foot=h-.267, cap=b+.215
+        const margin=.566+random()*.074, foot=h-.369, cap=b+.246
         const a=l-margin, c=r+margin*.94
         const q=(x,y)=>pt(x,y,.012)
-        const wash = (p) => sheet(p,0xd7c5a9,K.plaster)
+        const wash = (p) => sheet(p,0xe4dcc9,K.plaster)
         wash([q(a,foot+.036),q(c,foot),q(c-.018,h),q(a+.02,h)])
         wash([q(a+.02,h),q(l,h),q(l,b),q(a-.03,b)])
         wash([q(r,h),q(c-.018,h),q(c+.02,b),q(r,b)])
         wash([q(a-.03,b),q(c+.02,b),q(c-.088,cap-.024),q(a+.051,cap)])
+        // Stepped limewash crown between the two little stone piers.
+        wash([q(u-.203,cap-.017),q(u+.199,cap-.028),q(u+.195,b+.36),q(u-.212,b+.353)])
       }
       const z0=opening(u,h,span,rise,.322,.052)
       brow(u,b,span)
       flake(u,h-.068,span+.166,.068,.067,0x99866f)
       for(const e of [-1,1])
         k.box(u+e*(span/2-.074),h,z0+.03,.049,rise,.058,timber,K.wood)
-      if(level>0 && (face===0 || (face+column+level)%3===0)) {
+      if(level>0 && face!==0 && (face+column+level)%3===0) {
         for(let i=0;i<4;i++){
           const a=u+(i-1.5)*(span-.178)/4
           k.box(a,h+.009,z0+.036,(span-.189)/4,rise-.04,.038,
@@ -113,9 +115,9 @@ export function taifHouse(m) {
         // keep the upper ones open to the air.
         for(let i=-2;i<=2;i++){
           const a=u+i*(span-.138)/6
-          k.rod([a,h,z0+.099],[a,b,z0+.099],.011,iron,K.iron,5)
+          k.rod([a,h,z0+.191],[a,b,z0+.191],.015,iron,K.iron,6)
         }
-        if(level>0) {
+        if(level>0 && face!==0) {
           const t=(span-.14)/6
           for(let row=0;row<3;row++)for(let i=-3;i<3;i++){
             const hh=h+rise*row/3
@@ -198,7 +200,7 @@ export function taifHouse(m) {
       wall(last,h,boundary,null)
       let start=boundary
       for(const [i,u] of centres.entries()){
-        const span=(level===0?.567:.598)+random()*.062
+        const span=(level===0?.543:.514)+random()*.049
         wall(h,h+rise,start,u-span/2)
         window(u,h,span,rise,level,i)
         start=u+span/2
@@ -208,17 +210,17 @@ export function taifHouse(m) {
     }
     wall(last,top-.28,boundary,null)
     wall(top-.28,top,boundary,null,0xb9a991,K.plaster)
-    if(face===0)lamp(.079,2.068)
+    
 
     // Slate exposed from under the render in broken, staggered courses.
     for(const e of [-1,1]){
       if(cut && e===-1)continue
-      const low=face===0?(e===1?3.81:2.41):.43
-      const rows=face===0?21:29
+      const low=face===0?.49:.43
+      const rows=face===0?65:36
       for(let row=0;row<rows;row++){
         const h=low+row*.128
         if(random()<.17)continue
-        const span=.217+random()*.255+.165*sin(row*.677)
+        const span=.34+random()*.385+.166*sin(row*.677)
         const u=e*(width-inset(h)-span/2-.058-random()*.037)
         flake(u,h,span,.118,.018+random()*.022,pick(slate))
       }
@@ -233,6 +235,7 @@ export function taifHouse(m) {
     k.box(0,top-.305,front(top)-.043,run+.097,.066,.189,white,K.rubble)
     k.box(0,top,front(top)-.067,run+.104,.077,.239,0xcabb9e,K.plaster)
     k.box(0,deck,front(top)-.127,run,.563,.192,0x947c5d,K.aged)
+    if(face===0)continue
     for(let i=0;i<4;i++){
       const u=(run-.38)*(i/4-.5)
       k.box(u,top+.074,front(top)-.19,.048,.668,.048,iron,K.iron)

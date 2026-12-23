@@ -1,10 +1,119 @@
-import { C, PI, cos, sin, TAU } from '../core.mjs'
+import { PI, cos, sin, rng } from '../core.mjs'
 import { gatePoint, gateYaw, A } from './bazaarPlan.mjs'
 import { K } from './kit.mjs'
 
+// Dark, vertically grained sign on the narrow shop beside the right pier.
+// The atlas caller has already positioned the 1024 x 128 strip.
+export function paintHoney(g) {
+  const random=rng(3801)
+  g.save()
+  g.scale(4,1)
+  g.fillStyle='#38211a'
+  g.fillRect(0,0,256,128)
+  for(let i=0;i<760;i++){
+    const x=random()*256
+    g.beginPath()
+    g.moveTo(x,0)
+    for(let h=8;h<=128;h+=8)
+      g.lineTo(x+1.14*sin(x*.18+h*.048)+random()*.48,h)
+    g.strokeStyle=i%3?'rgba(14,8,9,.16)':'rgba(234,163,92,.12)'
+    g.lineWidth=.21+random()*.74
+    g.stroke()
+  }
+  g.strokeStyle='#987050'
+  g.lineWidth=3
+  g.strokeRect(2,2,252,124)
+  g.direction='rtl'
+  g.textAlign='left'
+  g.textBaseline='alphabetic'
+  g.font='bold 88px "Traditional Arabic","Arabic Typesetting",Cairo,serif'
+  const text='قلعة النحل', metric=g.measureText(text)
+  const inscription=()=>{
+    g.save()
+    g.translate(21,15)
+    g.scale(214/(metric.actualBoundingBoxLeft+metric.actualBoundingBoxRight),
+      81/(metric.actualBoundingBoxAscent+metric.actualBoundingBoxDescent))
+    g.fillText(text,metric.actualBoundingBoxLeft,metric.actualBoundingBoxAscent)
+    g.restore()
+    // The long, curved tail underneath the two words.
+    g.beginPath()
+    g.moveTo(102,101)
+    g.bezierCurveTo(63,119,48,93,92,91)
+    g.bezierCurveTo(131,88,216,124,220,99)
+    g.bezierCurveTo(221,130,139,96,91,95)
+    g.bezierCurveTo(65,95,58,112,102,101)
+    g.fill()
+  }
+  const leaf=g.createLinearGradient(0,14,0,109)
+  for(const [offset,color] of [[0,'#f7dfa3'],[.31,'#bf914f'],[.63,'#f6d08a'],[1,'#caa267']])
+    leaf.addColorStop(offset,color)
+  for(const [dy,color] of [[3,'#130e0a'],[1.5,'#805534'],[0,leaf]]){
+    g.save()
+    g.translate(0,dy)
+    g.fillStyle=color
+    inscription()
+    g.restore()
+  }
+  g.restore()
+}
+
+function honeyShop(k, signUv) {
+  const centre=.485, pitch=.345, bronze=0x653d28, rust=0x895431, bolt=0x49372b
+  k.box(centre,.303,.012,1.443,2.377,.046,0x35251b,K.iron)
+  // Four folded sheet-metal leaves with mirrored iron scrolls.
+  for(let i=0;i<4;i++){
+    const x=centre+(i-1.5)*pitch
+    k.box(x,.326,.039,pitch-.006,2.299,.028,i%2?0x915635:0x885431,K.iron)
+    for(const s of [-1,1]){
+      k.box(x+s*.158,.329,.061,.019,2.296,.026,bronze,K.iron)
+      for(const y of [.485,1.42,2.36])
+        k.rod([x+s*.162,y,.076],[x+s*.162,y+.083,.076],.011,rust,K.iron)
+    }
+    for(const y of [.369,.661,1.29,1.935,2.596])
+      k.box(x,y,.063,pitch-.034,.017,.03,bronze,K.iron)
+    // Offset the two curls at the seam of adjacent lozenges.
+    for(let j=0;j<3;j++){
+      const y=.982+j*.644
+      for(const s of [-1,1])for(const t of [-1,1]){
+        const points=[[x-s*.088,y-t*.094,.078,.009],[x+s*.121,y+t*.186,.078,.009]]
+        for(let a=0;a<=8;a++){
+          const theta=-.52+a*.626, radius=.062-.0047*a
+          points.push([x+s*(.081+radius*cos(theta)),y+t*(.241+radius*sin(theta)),.078,.009])
+        }
+        k.tube(points,bronze,K.iron,4)
+      }
+      k.quad([x-.072,y-.083,.088],[x+.072,y-.083,.088],[x+.036,y,.088],[x-.036,y,.088],
+        rust,K.iron)
+    }
+  }
+  for(const y of [.82,1.824]){
+    k.box(centre,y,.106,.314,.04,.036,bolt,K.iron)
+    for(const s of [-1,1])k.box(centre+s*.088,y-.017,.119,.022,.078,.038,bronze,K.iron)
+  }
+  k.rod([centre+.156,1.845,.138],[centre+.156,1.74,.138],.014,bronze,K.iron)
+  k.tube([[centre+.031,1.714,.139,.008],[centre+.031,1.769,.139,.008],
+    [centre+.051,1.786,.139,.008],[centre+.072,1.769,.139,.008],[centre+.072,1.714,.139,.008]],
+    0xb0a386,K.iron,6)
+  k.box(centre+.05,1.691,.141,.067,.064,.035,0xb19a6c,K.iron)
+  k.box(centre,2.625,.044,1.57,.121,.144,0x67412e,K.plank,{skip:'u'})
+  k.rod([-.303,2.753,.061],[1.251,2.766,.061],.052,0x805133,K.bark,9)
+  const w=1.412, h=.706, z=.091, y=2.833
+  k.box(centre,y-.026,.037,w+.057,h+.052,.094,0xc39871,K.plank,{skip:'u'})
+  k.quad([centre-w/2,y,z],[centre+w/2,y,z],[centre+w/2,y+h,z],[centre-w/2,y+h,z],
+    0xffffff,K.litSign,signUv(0,128))
+  k.box(centre,3.59,.032,1.494,.059,.098,0x533c2c,K.bark)
+  k.box(centre,3.652,.021,1.50,.168,.062,0x312828,K.iron)
+  k.quad([-.264,3.654,.057],[1.235,3.654,.057],[1.235,3.816,.057],[-.264,3.816,.057],
+    0xcac1b0,K.frieze,[[0,1],[1.7,1],[1.7,0],[0,0]])
+  // Small floodlight on the jamb, aimed at the latch and lintel.
+  k.box(1.173,2.744,.164,.044,.05,.291,0x343336,K.iron)
+  k.box(1.145,2.746,.259,.15,.067,.117,0x262627,K.iron,{skip:'u'})
+  k.box(1.145,2.728,.261,.117,.021,.093,0xffdfa4,K.led,{skip:'u'})
+}
+
 // Street facades on either side of the long stone-clad entrance piers.
-export function entryWalls(m,k,r) {
-  const mocha=0x523125, charcoal=0x272429, ivory=0xe2d0ad, sienna=0x874f43
+export function entryWalls(m,k,r,signUv) {
+  const mocha=0x523125, charcoal=0x272429
   const wall=0xc1a07b, slate=0x655e59
   function frame(x=0,z=0,a=0){
     const [X,Z]=gatePoint(x,z)
@@ -52,7 +161,7 @@ export function entryWalls(m,k,r) {
   opening(-.62,4.96,.01,1.01,1.37)
   k.box(0,4.41,.07,4.1,.12,.23,0xa28768,K.plaster)
 
-  // Near side: raised double door with recessed stained-wood panels.
+  // Near side, with the raised shop threshold against the right pier.
   frame()
   k.box(4.919,-1.01,.224,4.74,7.081,2.646,0x8c8071,K.rubble,{s:1.33})
   solid(4.919,.224,4.74,2.646,-1,6.15)
@@ -69,30 +178,22 @@ export function entryWalls(m,k,r) {
     k.box(a,2.39,1.65,1.75,.116,.28,mocha,K.wood)
   }
   frame(2.553,.284,-PI/2)
-  const merlot=0x57281b
-  k.box(0,.274,0,2.387,2.69,.112,0x321f1d,K.wood)
-  for(const e of [-1,1]){
-    k.box(.569*e,.312,.065,1.119,2.602,.057,merlot,K.wood)
-    for(let i=0;i<2;i++)for(let j=0;j<3;j++){
-      const x=e*(.294+i*.501),y=.437+j*.819
-      k.box(x,y,.104,.466,.726,.043,0x361916,K.wood)
-      k.box(x,y+.039,.127,.402,.654,.036,0x673323,K.wood,{s:i*.6+j*.3})
-      k.box(x,y+.075,.154,.323,.58,.028,0x51261c,K.wood)
-      k.box(x,y+.092,.173,.278,.54,.017,0x643225,K.wood)
-    }
-    k.box(.106*e,1.311,.206,.039,.312,.046,0xd1a153,K.iron)
-    for(const y of [1.32,1.6])k.rod([e*.106,y,.096],[e*.106,y,.231],.03,0xb88943,K.iron)
-  }
-  for(const y of [2.95,3.044])k.box(0,y,.066,2.54,.08,.228,mocha,K.wood)
+  honeyShop(k,signUv)
+  m.lamp(...lightLocation(2.186,2.745,1.429))
   k.box(0,-.58,.197,2.42,.905,.41,0x817e77,K.rubble)
   k.box(.386,-.595,.436,1.648,.805,.14,0x787369,K.rubble)
   solid(2.357,.284,.422,2.42,-.58,.325)
   solid(2.117,.67,.13,1.648,-.58,.208)
-  k.box(0,3.658,.044,2.61,.164,.13,0x382f2c,K.iron)
-  for(let i=0;i<3;i++){
-    const a=3.72+i*.074
-    k.rod([-1.276,a,.165],[1.345,a+.05,.156],.018,charcoal,K.iron)
-  }
+  // A shutter and vertical grille above the honey shop.
+  k.box(.24,4.305,.029,1.046,1.341,.077,0x52453b,K.wood)
+  k.box(.24,4.358,.068,.958,1.224,.07,0x22201f,K.iron)
+  for(let j=-2;j<=2;j++)k.box(.24+j*.148,4.365,.117,.019,1.206,.019,0x332e2a,K.iron)
+  k.box(.24,4.953,.126,.948,.021,.018,0x302921,K.iron)
+  k.box(-.008,4.37,.12,.478,1.201,.035,0x7a4a2b,K.goods)
+  k.box(.718,4.37,.355,.479,1.201,.035,0x6e412d,K.goods,{yaw:1.518})
+  for(let j=-5;j<=5;j++)k.box(.24+j*.107,5.674,.076,.104,.092,.15,0xe1d7c8,K.rubble)
+  for(const side of [-1,1])for(let j=0;j<3;j++)
+    k.box(.24+side*.535,5.392+j*.095,.076,.103,.091,.147,0xd1c8b8,K.rubble)
   // Timber lintels, woven lamps and upper windows lining the two approaches.
   frame()
   for(const e of [-1,1]){
@@ -100,7 +201,7 @@ export function entryWalls(m,k,r) {
     k.rod([e*2.8,3.05,-1.17],[e*1.404,3.025,-1.17],.099,mocha,K.bark,10)
     k.rod([e*1.54,3.066,-1.17],[e*1.54,2.69,-1.17],.012,0x37291e,K.iron)
     k.lathe(e*1.54,2.603,-1.17,[[.01,.028],[.081,.064],[.098,.18],[.01,.223]],0xe6bd74,K.glow,12)
-    k.lathe(e*1.54,2.525,-1.17,[[.154,.01],[.18,.048],[.154,.194],[.084,.305],[.051,.347],[.01,.387]],0xaa7443,K.weave,18)
+    k.lathe(e*1.54,2.525,-1.17,[[.154,.01],[.18,.048],[.154,.194],[.084,.305],[.051,.347],[.01,.387]],0xaa7443,K.basket,18)
     for(let j=0;j<4;j++)k.lathe(e*1.54,2.548+j*.044,-1.17,[[.172-j*.005,0],[.172-j*.005,.011]],0x805232,K.wood,18)
     m.lamp(...lightLocation(e*1.54,2.55,-1.17))
     k.box(X,.155,-1.467,.163,.116,.226,0x36322e,K.iron)

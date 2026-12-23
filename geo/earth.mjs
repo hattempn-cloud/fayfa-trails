@@ -7,7 +7,7 @@ import { Ground } from '../src/world/ground.mjs'
 import { landmarks, trust, toLocal, toGeo, LAT0, LON0 } from '../src/world/geo.mjs'
 import { START } from '../src/world/play.mjs'
 import { parks, parkFor } from '../src/world/parks.mjs'
-import { gateSteps, plan, tree, stairSteps, taif, terrace, flight } from '../src/world/bazaarPlan.mjs'
+import { gateSteps, plan, tree, stairSteps, taif, taifSeats, seatSteps, sideRamp, terrace, flight } from '../src/world/bazaarPlan.mjs'
 
 const output = process.argv[2] || 'Fayfa-Earth.kml'
 if (!output.toLowerCase().endsWith('.kml')) throw Error('Choose a .kml output file')
@@ -71,6 +71,9 @@ const styles = [
   lineStyle('market-shops', 'ef955c', 1.65, '67'),
   lineStyle('market-taif', 'bc6576', 2.4, '85'),
   lineStyle('market-court', 'e9c688', 1.9, '35'),
+  lineStyle('market-ramp', '7bcadd', 1.5, '84'),
+  lineStyle('market-platform', 'ba9976', 1.25, '53'),
+  lineStyle('market-seats', '915538', 1.4, 'ab'),
   lineStyle('market-alleys', 'fff4c1', 3.6),
   lineStyle('farm-path', '75e290', 4.2),
   lineStyle('market-steps', '5ddbf1', 4.2),
@@ -162,6 +165,7 @@ const marketPart = (name, note, style, shapes) =>
   multi(name, heading(name) + '<p>' + note + '</p>' + marketNotice, 'market-' + style, shapes)
 const stairs = [...plan.stairs, gateSteps]
 const stepCount = stairs.reduce((total, s) => total + stairSteps(s).n, flight.n)
+const pad = ({x0,x1,z0,z1}) => outline([[x0,z0],[x1,z0],[x1,z1],[x0,z1]])
 const market = folder('market-plan', marketName, [
   desc(heading(marketName) + marketNotice),
   view(toGeo(tree.x, tree.z), 204),
@@ -169,10 +173,14 @@ const market = folder('market-plan', marketName, [
     'shops', plan.shops.map((b) => outline(plan.corners(b)))),
   marketPart('بيت الطايف', 'تُظهر الحدود الوردية موقع البيت في مخطط السوق داخل اللعبة.',
     'taif', [outline(plan.corners(taif))]),
-  marketPart('ممرات المشاة · ' + plan.lanes.length, 'تتبع الخطوط الفاتحة وسط الممرات بين الدكاكين والساحات.',
+  marketPart('ممرات المشاة · ' + plan.lanes.length, 'تشمل الممر العلوي المسقوف بجوار أربعة دكاكين. يخلو جانبا بيت الطايف من الدكاكين.',
     'alleys', plan.lanes.map((lane) => marketPath(lane.pts))),
   marketPart('السلالم · ' + (stairs.length+1), 'تربط السلالم الزرقاء مستويات السوق عبر ' + stepCount + ' درجة في اللعبة، منها أربع درجات عند بيت الطايف.',
     'steps', [...stairs.map((s) => marketPath([s.from, s.to])),marketPath([[flight.x,flight.z],[flight.x,flight.z+flight.run]])]),
+  marketPart('المنحدر الجانبي', 'يمتد المنحدر الحجري بجوار الدرجات الأربع.', 'ramp', [pad(sideRamp)]),
+  marketPart('منصة الجلوس', 'ترتفع المنصة درجتين عن أرض الساحة.', 'platform', seatSteps.map(pad)),
+  marketPart('مقعدا الساحة', 'مقعد على أرض الساحة وآخر فوق المنصة.', 'seats',
+    taifSeats.map(b => outline(rectangle({...b,w:b.width,d:.68})))),
   marketPart('منصة التالقة', 'جلسة مرتفعة فوق المقهى. توضح الخريطة حدودها الأفقية التقريبية.', 'square', [outline(terrace)]),
   ...plan.squares.map((s) => {
     const ring = [outline(s.poly)]

@@ -29,8 +29,10 @@ import { entryRow, paintRow } from './entryRow.mjs'
 import { gateStair } from './gateStair.mjs'
 import { entryPassage, paintCentralShop } from './entryPassage.mjs'
 import { basaltGate, paintPlaque, SIGN_HEIGHT as ROWS } from './basaltGate.mjs'
-import { courtyard } from './courtyard.mjs'
+import { paintHoney } from './entryWalls.mjs'
+import { courtyard, paintTalqa } from './courtyard.mjs'
 import {taifHouse} from './taifHouse.mjs'
+import { coveredLane } from './coveredLane.mjs'
 import {landing} from './landing.mjs'
 import { plan, stairSteps, tree, fourSteps, A, inPoly } from './bazaarPlan.mjs'
 const stone = [0xa3978a, 0x948a7f, 0xb0a28f, 0x9d8f7c, 0x8a827a].map((c) => C(c)),
@@ -59,6 +61,16 @@ function signSheet() {
       g.textBaseline = 'middle'
       wares.forEach((s, i) => {
         const y = i * 128
+        if(i===6||i===0){
+          g.save()
+          g.translate(0,y)
+          g.beginPath()
+          g.rect(0,0,1024,128)
+          g.clip()
+          ;(i===6?paintTalqa:paintHoney)(g)
+          g.restore()
+          return
+        }
         g.fillStyle = ['#3a2616', '#2b3a30', '#5a2d1c', '#30404a'][i % 4]
         g.fillRect(4, y + 4, w - 8, 120)
         g.strokeStyle = '#c9a868'
@@ -115,14 +127,14 @@ export class Market {
     this.square()
     this.lookout()
     this.stringLights()
-    const material = (this.material = kitMaterial(signSheet()))
+    const material = (this.material = kitMaterial(signSheet(),this.lamps))
     this.group.add(this.k.mesh(material))
     this.k = null
     this.fig()
     this.centre = V(-2, A, 80)
   }
-  lamp(x, y, z) {
-    this.lamps.push({ position: V(x, y, z), visible: true })
+  lamp(x, y, z, power=1) {
+    this.lamps.push({ position: V(x, y, z), visible: true, power })
   }
   paving() {
     const k = this.k.frame()
@@ -177,7 +189,7 @@ export class Market {
             hypot(s.from[0] - p[0], s.from[1] - p[1]) < 0.4 || hypot(s.to[0] - p[0], s.to[1] - p[1]) < 0.4
         )
       for (const p of [a, b])
-        if (!cut(p) && !(l===plan.lanes[0] && p===a))
+        if (!(l===plan.lanes[4] && p===b) && !cut(p) && !(l===plan.lanes[0] && p===a))
           fan(
             Array.from({ length: 14 }, (_, i) => [
               p[0] + cos((i / 14) * TAU) * h,
@@ -214,12 +226,18 @@ export class Market {
           const z=(i+.5)*run, y=rise*(i+1)
           k.box(0,y-.029,z-.008,s.w+.112,.042,run+.007,0xa39d92,K.plaster)
           k.box(0,y-.044,i*run-.023,s.w+.11,.038,.016,0x655953,K.rubble)
-          for(let j=1;j<5;j++)k.box((j-2.5)*.61+(i%2)*.15,y+.012,z,.009,.002,run-.014,0x605c59,K.goods)
+          for(let j=1;j<4;j++)k.box((j-2)*.55+(i%2)*.15,y+.012,z,.009,.002,run-.014,0x605c59,K.goods)
         }
+        // A continuous strip of slate alongside the four stone treads.
+        const lip=s.w*.5+.055, edge=lip+.995, top=s.hi-s.lo
+        k.quad([lip,.014,0],[lip,top+.014,L],[edge,top+.014,L],[edge,.014,0],0xa09990,K.flags)
+        for(const e of [lip,edge])
+          k.quad([e,-1,0],[e,.014,0],[e,top+.014,L],[e,-1,L],0x82796b,K.rubble)
+        k.quad([lip,-1,0],[edge,-1,0],[edge,.014,0],[lip,.014,0],0x806f65,K.rubble)
         for(const side of [-1,1]){
-          const x=side*(s.w*.5+.19)
+          const x=side>0?edge+.142:-(s.w*.5+.19)
           for(let i=0;i<n;i++){
-            const z=(i+.5)*run,h=(i+1)*rise+.235
+            const z=(i+.5)*run,h=(i+1)*rise+.047
             k.box(x,-1.7,z,.342,h+1.7,run,.5<side?0x7c756b:0x73695e,K.rubble)
             k.box(x,h,z,.396,.064,run-.005,0xb6a998,K.plaster)
           }
@@ -314,7 +332,7 @@ export class Market {
     const w = b.w,
       d = b.d,
       f = d / 2
-    const main = b.lane <= 3 || b.lane===7 || b.lane===15
+    const main = b.lane <= 3 || b.covered
     const tall = r() < 0.34 && b.lane !== 20 && b.lane !== 4 && !main ? 1 : 0,
       h = 3.25 + r() * 0.5,
       finish = r() < 0.72 || main ? K.rubble : K.mud,
@@ -328,7 +346,7 @@ export class Market {
     const c = cos(b.yaw),
       s = sin(b.yaw),
       at = (u, v) => [b.x + c * u + s * v, b.z - s * u + c * v]
-    const ware = wares[b.lane===20 && b.x<0 && b.z>88 ? 6 : [0,1,2,3,4,5,7][(id*5+3)%7]]
+    const ware = wares[[5,1,2,3,4,5,7][(id*5+3)%7]]
     // Shell around an open front room.
     const l0 = -w / 2,
       l1 = ox - ow / 2,
@@ -430,6 +448,7 @@ export class Market {
     this.goods(k, ware.kind, ox, ow, f - deep, wood)
     // The approach uses stone-clad shop fronts under the upper houses.
     // Leave the first four shops clear of generic awnings and flags.
+    if (b.covered) return
     if (b.lane===0) {
       k.box(0,h,0,w,.19,d,0x696255,K.rubble)
       if(b.side<0)k.box(0,oh+.14,f+.04,ow+.8,.12,.2,0x493126,K.bark)
@@ -499,7 +518,7 @@ export class Market {
     if(main){
       const z=f+reach-.1
       k.rod([side,y,z],[side,y-.19,z],.013,iron,K.iron)
-      k.lathe(side,y-.59,z,[[.212,.022],[.227,.075],[.205,.18],[.142,.319],[.088,.385],[.03,.423]],0xa37956,K.weave,20)
+      k.lathe(side,y-.59,z,[[.212,.022],[.227,.075],[.205,.18],[.142,.319],[.088,.385],[.03,.423]],0xa37956,K.basket,20)
       k.lathe(side,y-.61,z,[[.001,0],[.054,.055],[.03,.14]],0xfbd087,K.glow,9)
       const [wx,wz]=at(side,z)
       this.lamp(wx,b.y+y-.58,wz)
@@ -687,7 +706,8 @@ export class Market {
     })
     // Close the gaps between the shops with low garden walls.
     const clear = (x, z, skip) => {
-      if(x<=-11.8 && z>=70 && z<=92)return false
+      if(x<=-10 && z>=70 && z<=92)return false
+      if (x>15 && x<32 && z>86.7 && z<91) return false
       if (x>6 && x<46 && z>76.6 && z<91) return false
       if (thresholds.some((a) => onFloor(a, x, z, 0.28, 0.62))) return false
       if (skip && plan.squares.some((q) => inPoly(x, z, q.poly))) return false
@@ -776,56 +796,12 @@ export class Market {
       flush()
     }
   }
-  fence([ax, az], [bx, bz], y) {
-    const L = hypot(bx - ax, bz - az),
-      yaw = atan2(-(bz - az), bx - ax),
-      k = this.k.frame((ax + bx) / 2, y, (az + bz) / 2, yaw)
-    // Rough sawn posts and ledgers follow the edge only. Corners share a
-    // single upright. Two unpaired ends mark the approach from the alley.
-    const posts = (this.rimPosts ??= new Map())
-    const timbers = [0x50392a, 0x493426, 0x644936, 0x594333, 0x473426]
-    const n = Math.ceil(L / 2.65), bay = L / n
-    const mark = Math.round(abs(ax * 13 + bz * 7))
-    for (let i = 0; i <= n; i++) {
-      const x = mix(ax, bx, i / n), z = mix(az, bz, i / n)
-      const key = x.toFixed(3) + ',' + z.toFixed(3)
-      const old = posts.get(key)
-      if (old) {
-        old.used++
-        continue
-      }
-      posts.set(key, { x, z, used: i === 0 || i === n ? 1 : 2 })
-      const u = bay * i - L / 2, t = mark + i * 3
-      const height = 3.05 + (t % 7) * 0.079, side = 0.155 + (t % 3) * 0.013
-      k.box(u, -0.03, 0, side, height + 0.03, side, timbers[t % 5], K.wood, { s: t * 0.17 })
-      k.box(u, height, 0, side, 0.009, side, 0x926f50, K.wood, { s: t * 0.09 })
-      k.box(u, -0.02, 0, 0.32, 0.14, 0.31, 0x837f77, K.plaster)
-      this.solids.disc(x, z, 0.12, y - 0.1, y + height)
-    }
-    // Keep the sightline over the low crosspieces open. There is no roof.
-    k.box(0, 0.93, 0.12, L + 0.09, 0.105, 0.082, 0x674831, K.plank, { skip: 'u', s: ax })
-    k.box(0, 2.73, -0.14, L + 0.15, 0.175, 0.119, timbers[mark % 5], K.plank, { skip: 'u', s: az })
-    for (let i = 0; i < n; i++) {
-      const u = (i + 0.5) * bay - L / 2, t = mark + i * 3
-      const rows = (t % 5) + 1
-      for (let row = 0; row < rows; row++) {
-        const end = row === rows - 1 && t % 2 === 0 ? bay * 0.27 : 0
-        k.box(u - end / 2, 0.045 + row * 0.161, 0.118, bay - 0.012 - end, 0.153, 0.056,
-          timbers[(row + t + 2) % 5], K.plank, { s: 0.29 * row + ax })
-      }
-      if (bay > 1.35 && (mark + i) % 4 === 1)
-        k.rod([u - bay * 0.48, 0.22, -0.146], [u + bay * 0.48, 2.72, -0.146],
-          0.077, 0x725237, K.wood, 4)
-    }
-    this.solids.wall(ax, az, bx, bz, 0.155, y - 1, y + 1.12)
-    this.solids.wall(ax, az, bx, bz, 0.17, y + 2.73, y + 2.905)
-  }
   gate() {
     gateApron(this)
     entryPassage(this,signUv)
     entryRow(this,signUv)
     entryStalls(this,signUv)
-    basaltGate(this)
+    basaltGate(this,signUv)
     gateStair(this)
   }
   bench(k, x, z, yaw, w = 1.7) {
@@ -922,6 +898,18 @@ export class Market {
     courtyard(this,signUv)
     taifHouse(this)
     landing(this)
+    coveredLane(this)
+    const back=this.k.frame(0,A,0)
+    // Plastered back of the main row, facing the secondary passage.
+    back.box(23.09,-2,87.21,13.86,8.2,.31,0x99775c,K.plaster)
+    back.box(16.14,-2,88.76,.22,5.57,2.98,0x7b6b59,K.rubble)
+    this.solids.wall(16.16,87.21,30.02,87.21,.16,A-2,A+6.2)
+    this.solids.wall(16.14,87.21,16.14,90.28,.11,A-2,A+3.57)
+    for(const x of [17.2,20.4,23.6,26.8,29.6]){
+      back.box(x,0,87.39,.14,.17,.04,0x47372d,K.iron)
+      back.box(x,.035,87.414,.096,.093,.016,0xd9eaff,K.led)
+      this.lamp(x,A+.16,87.52,.18)
+    }
     const k=this.k, cream=C(0xe9dac0), steel=C(0x404344)
     const b=plan.shops.find(b=>b.lane===4)
     if (b) {

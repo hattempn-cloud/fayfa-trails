@@ -53,6 +53,22 @@ for (const [name, branch, destination] of [
   })
 }
 
+test('the shaded left fork continues to all four covered shops and back', () => {
+  const gallery = plan.lanes.find(l => l.covered)
+  const shops = plan.shops.map((b, i) => b.covered && m.thresholds[i])
+    .filter(Boolean).sort((a, b) => b.x - a.x)
+  assert.equal(shops.length, 4)
+  const [turn] = gallery.pts
+  const aisle = [gatePoint(0, 1), ...leftFork, turn]
+  const trip = [...aisle]
+  for (const { x, z } of shops) {
+    const front = [x, turn[1]]
+    trip.push(front, [x, z], front)
+    aisle.push(front)
+  }
+  follow([...trip, ...aisle.slice(0, -1).reverse()])
+})
+
 test('all four side shops and the shop facing the gate can be entered and left', () => {
   assert.equal(m.thresholds.length, plan.shops.length)
   let entered = 0
@@ -126,17 +142,17 @@ test('entrance geometry and surface attributes stay finite',()=>{
   assert.equal(plan.shops.filter(b=>b.entry).length,1)
 })
 
-test('four 17 cm risers connect the shop level to the two chairs and Taif House',()=>{
+test('four 17 cm risers connect the shop level to the two timber benches and Taif House',()=>{
   const {n,rise}=stairSteps(fourSteps)
   assert.equal(n,4)
   assert.ok(Math.abs(rise-.17)<1e-6)
   assert.equal(m.seats.length,2)
   for(const s of m.seats){
     assert.ok(s.x<fourSteps.from[0] && s.x>taif.x+taif.d/2)
-    assert.ok(Math.abs(ground.height(s.x,s.z)-lower)<.01)
-    assert.ok(solids.push({x:s.x+.06,z:s.z},.30,lower,lower+1.78,.46))
+    assert.ok(Math.abs(ground.height(s.x,s.z)-lower-s.lift)<.01)
+    assert.ok(solids.push({x:s.x+.06,z:s.z},.30,lower+s.lift,lower+s.lift+1.78,.46))
   }
-  for(const z of [78.4,79.1,79.8]){
+  for(const z of [78.86,79.55,80.18]){
     const w=new Walker(ground,solids)
     w.place(-9.7,z,-Math.PI/2)
     const levels=new Set()
@@ -147,6 +163,28 @@ test('four 17 cm risers connect the shop level to the two chairs and Taif House'
       levels.add(Math.round((A-w.p.y)*100))
     }
     assert.deepEqual([...levels],[0,17,34,51,68])
+  }
+})
+
+test('both Taif passages are clear of shop footprints, including rotated corners',()=>{
+  for(const b of plan.shops){
+    const left=Math.min(...plan.corners(b).map(p=>p[0]))
+    assert.ok(left>=-11.5,JSON.stringify(b))
+  }
+  for(const i of [6,7,14,15,16,17])assert.equal(plan.lanes[i].shops,false)
+})
+
+test('the paved ramp reaches the landing and rises again without a climb',()=>{
+  const w=new Walker(ground,solids)
+  for(const [x,yaw,sgn] of [[-9.81,-Math.PI/2,-1],[-12.18,Math.PI/2,1]]){
+    w.place(x,77.965,yaw)
+    const h=new Set()
+    for(let j=0;j<260 && (w.p.x-x)*sgn<2.36;j++){
+      w.step({y:1},1/120)
+      assert.ok(w.grounded && !w.climb,JSON.stringify(w.p))
+      h.add(Math.round(100*(A-w.p.y)))
+    }
+    assert.ok(h.size>=25 && h.has(0) && h.has(68),JSON.stringify([...h]))
   }
 })
 

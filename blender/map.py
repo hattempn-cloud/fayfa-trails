@@ -370,6 +370,8 @@ def heritage_gate(lane):
 
 entrance=heritage_gate(layout['lanes'][0])
 ends={tuple(p) for s in layout['stairs'] for p in (s['from'],s['to'])}
+# The upper lane has a square end spanning both the stair and side ramp.
+ends.add(tuple(layout['lanes'][4]['pts'][1]))
 for path in layout['lanes']:
     (x,z),(u,v)=path['pts']
     yaw=math.atan2(u-x,v-z)
@@ -394,6 +396,40 @@ areas={s['name']:s for s in layout['squares']}
 plaza,outlook,court=areas['square'],areas['lookout'],areas['taifCourt']
 pave('Fig square',plaza['poly'],plaza['y']+.003)
 pave('Bayt Al Taif  /  Courtyard',court['poly'],court['y']+.003)
+
+# Keep the four risers clear beside a separate sloping stone surface.
+def pad(q):
+    return [(q[x],q[z]) for x,z in [('x0','z0'),('x1','z0'),('x1','z1'),('x0','z1')]]
+ramp=layout['sideRamp']
+wedge=decks['Bayt Al Taif  /  Side ramp']
+prism(wedge,pad(ramp),ramp['lo']-.6,ramp['lo'],4,5)
+for i in range(4,8):
+    x,z,_=wedge[0][i]
+    wedge[0][i]=(x,z,ramp['hi'] if x==ramp['x1'] else ramp['lo'])
+for step in layout['seatSteps']:
+    pave('Bayt Al Taif  /  Seating platform',pad(step),court['y']+step['h'])
+for i,bench in enumerate(layout['taifSeats']):
+    seat=decks['Bayt Al Taif  /  Bench %02d'%(i+1)]
+    y=court['y']+bench['lift']
+    w=bench['width']
+    for offset in (-.4*w,.4*w):
+        for v in (-.27,.27):
+            prism(seat,rect(bench,.08,.08,offset,v),y,y+(.95 if v<0 else .435),9,9)
+    for j in range(4):
+        prism(seat,rect(bench,w,.125,0,.236-j*.139),y+.435,y+.469,6,6)
+    for slat in (.535,.713,.891):
+        prism(seat,rect(bench,w,.051,0,-.211),y+slat,y+slat+.088,6,6)
+
+# Four upper rooms project above the covered lane.
+for shop in a['shops']:
+    if not shop.get('covered'):continue
+    roof=decks['Covered gallery  /  Upper rooms']
+    y=shop['y']
+    depth=shop['d']-.117+1.25
+    ring=rect(shop,shop['w']-.004,depth,0,(shop['d']-depth)/2+1.25)
+    prism(roof,ring,y+3.254,y+6.265,2,5)
+    prism(roof,ring,y+6.265,y+6.404,1,1)
+    prism(roof,rect(shop,1.12, .098,0,shop['d']/2+1.26),y+4.39,y+5.62,6,6)
 
 # Keep the house separate from the surrounding market and the mapped homes.
 # Set its editable origin on the landing, with the door facing local +z.
